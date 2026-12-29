@@ -82,7 +82,20 @@ Publish `docs/` via GitHub Pages (Settings → Pages → Source: `main` branch, 
 5. Add release notes (`Initial internal testing release with on-device Gemini Nano bridge, Personalization Vault, Uniqueness Tracker, and Daily Reminders.`), click **Next → Save → Publish to internal testing**.
 6. Under the **Testers** tab, create an email list with your own Google account, copy the **Opt-in URL**, open it on your Android phone, and install Dearly directly from Google Play!
 
-### Option B: Automated Cloud Build & Submit via Expo EAS (`eas.json` Already Configured)
+### Option B: One-Click Build & Publish from GitHub Actions (No Local Tools Needed)
+A ready-to-run workflow is included at `.github/workflows/android-play-release.yml`:
+
+1. Open **`https://github.com/rjlipari21/dearly/actions`** → select **Build & Publish Android (Google Play)** → click **Run workflow**.
+2. **Download-only mode (`publish_to_play: false`):** Runs on GitHub's cloud runner, verifies TypeScript + unit tests, compiles the signed `.aab` with our native Gemini Nano bridge, and attaches **`dearly-android-release-aab`** right under **Artifacts** so you can download it in your browser and upload to Google Play Console.
+3. **Full Auto-Publish mode (`publish_to_play: true`):** Add these 5 Repository Secrets under **Settings → Secrets and variables → Actions**:
+   - `ANDROID_KEYSTORE_BASE64` — base64-encoded `.keystore` file (`base64 -w0 dearly-upload.keystore`)
+   - `ANDROID_KEYSTORE_PASSWORD` — keystore password
+   - `ANDROID_KEY_ALIAS` — key alias (e.g., `dearly-upload`)
+   - `ANDROID_KEY_PASSWORD` — key password
+   - `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` — JSON key for your Google Play Console Service Account (with Release Manager permission)
+   Then run the workflow with `publish_to_play: true` and `track: internal` (or `alpha` / `production`) to upload directly to Google Play!
+
+### Option C: Automated Cloud Build & Submit via Expo EAS (`eas.json` Already Configured)
 1. Install & log into EAS CLI:
    ```bash
    npm install -g eas-cli

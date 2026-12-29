@@ -1,0 +1,174 @@
+name: Build & Publish Android (Google Play)
+
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: 'Google Play release track'
+        required: true
+        default: 'internal'
+        type: choice
+        options:
+          - internal
+          - alpha
+          - beta
+          - production
+      publish_to_play:
+        description: 'Automatically upload to Google Play Console (requires GOOGLE_PLAY_SERVICE_ACCOUNT_JSON secret)'
+        required: true
+        default: false
+        type: boolean
+      release_status:
+        description: 'Google Play release status (use draft for first upload)'
+        required: true
+        default: 'draft'
+        type: choice
+        options:
+          - draft
+          - completed
+      version_code:
+        description: 'Android versionCode override (leave blank to use app.json)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-aab:
+    name: Build Signed Android App Bundle (.aab)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run TypeScript & unit tests
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Optionally override versionCode
+        if: ${{ inputs.version_code != '' }}
+        env:
+          VERSION_CODE_OVERRIDE: ${{ inputs.version_code }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const app = JSON.parse(fs.readFileSync("app.json", "utf8"));
+            app.expo.android.versionCode = Number(process.env.VERSION_CODE_OVERRIDE);
+            fs.writeFileSync("app.json", JSON.stringify(app, null, 2) + "\n");
+          '
+
+      - name: Prebuild native Android project
+        run: CI=1 npx expo prebuild --platform android --clean
+
+      - name: Configure release signing
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/dearly-upload.keystore
+            cat > android/keystore.properties <<EOF
+          storeFile=dearly-upload.keystore
+          storePassword=${KEYSTORE_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          keyPassword=${KEY_PASSWORD}
+          EOF
+            echo "signed_with_secret=true" >> "$GITHUB_OUTPUT"
+          else
+            if [ "${{ inputs.publish_to_play }}" = "true" ]; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 secret is required when publish_to_play is enabled so your upload key stays consistent across releases."
+              exit 1
+            fi
+            echo "Generating ephemeral upload keystore for standalone .aab build..."
+            EPHEMERAL_PW=$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 24)
+            keytool -genkeypair -v \
+              -storetype PKCS12 \
+              -keystore android/app/dearly-upload.keystore \
+              -alias dearly-upload \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$EPHEMERAL_PW" \
+              -keypass "$EPHEMERAL_PW" \
+              -dname "CN=Dearly App, OU=Mobile, O=Dearly, L=US, S=CA, C=US" >/dev/null 2>&1
+            cat > android/keystore.properties <<EOF
+          storeFile=dearly-upload.keystore
+          storePassword=${EPHEMERAL_PW}
+          keyAlias=dearly-upload
+          keyPassword=${EPHEMERAL_PW}
+          EOF
+            echo "signed_with_secret=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          node scripts/configure-android-signing.mjs
+
+      - name: Build signed release Android App Bundle (.aab)
+        working-directory: android
+        run: ./gradlew :app:bundleRelease --no-daemon
+
+      - name: Verify AAB signature
+        run: |
+          mkdir -p release-output
+          cp android/app/build/outputs/bundle/release/app-release.aab release-output/dearly-release.aab
+          ls -lh release-output/dearly-release.aab
+          jarsigner -verify release-output/dearly-release.aab
+
+      - name: Upload downloadable .aab artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dearly-android-release-aab
+          path: release-output/dearly-release.aab
+          retention-days: 30
+
+      - name: Publish directly to Google Play Console
+        if: ${{ inputs.publish_to_play == true }}
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.rjlipari21.dearly
+          releaseFiles: release-output/dearly-release.aab
+          track: ${{ inputs.track }}
+          status: ${{ inputs.release_status }}
+          whatsNewDirectory: play-store/whatsnew
+
+      - name: Write release summary
+        run: |
+          echo "### Dearly Android Release Bundle Ready" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Package ID:** \`com.rjlipari21.dearly\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Artifact:** Download \`dearly-android-release-aab\` from the **Artifacts** section above." >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.signing.outputs.signed_with_secret }}" = "false" ]; then
+            echo "- **Keystore Note:** Built with an ephemeral upload key. If you upload to Google Play Console, enroll in **Google Play App Signing** and configure \`ANDROID_KEYSTORE_BASE64\` secrets (see \`play-store/store-listing.md\`) before shipping future updates." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "${{ inputs.publish_to_play }}" = "true" ]; then
+            echo "- **Google Play Publish:** Uploaded to the \`${{ inputs.track }}\` track (\`${{ inputs.release_status }}\`)." >> "$GITHUB_STEP_SUMMARY"
+          fi
