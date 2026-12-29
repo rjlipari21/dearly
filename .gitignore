@@ -39,3 +39,13 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+modules/*/android/build/
+modules/*/android/.gradle/
+
+# Play Store signing & secrets
+*.keystore
+keystore.properties
+google-play-service-account.json
+play-store/release/*.aab
+play-store/release/*.apk
+

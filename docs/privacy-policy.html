@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dearly — Privacy Policy</title>
+  <style>
+    :root {
+      --bg: #FAF6F1;
+      --surface: #FFFFFF;
+      --border: #E8DDD1;
+      --ink: #231B1A;
+      --muted: #6A5A56;
+      --accent: #B84A5E;
+      --accent-soft: #F8E7EA;
+      --emerald: #2A755C;
+      --emerald-soft: #E5F3EE;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+      padding: 32px 18px 64px;
+    }
+    main {
+      max-width: 740px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 36px 32px;
+      box-shadow: 0 10px 30px rgba(58, 35, 32, 0.06);
+    }
+    .badge {
+      display: inline-block;
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 999px;
+      letter-spacing: 0.3px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 32px;
+      margin: 0 0 6px;
+      letter-spacing: -0.4px;
+    }
+    .updated {
+      color: var(--muted);
+      font-size: 14px;
+      margin: 0 0 28px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 28px 0 8px;
+      color: var(--ink);
+    }
+    p, li {
+      color: #3D312F;
+      font-size: 15px;
+    }
+    ul {
+      padding-left: 20px;
+    }
+    .summary-box {
+      background: #FCF9F5;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin: 20px 0 24px;
+    }
+    a { color: var(--accent); }
+    footer {
+      margin-top: 36px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <span class="badge">100% On-Device · Zero Cloud Collection</span>
+    <h1>Dearly Privacy Policy</h1>
+    <p class="updated">Effective Date: December 29, 2026 · Package ID: <code>com.rjlipari21.dearly</code></p>
+
+    <div class="summary-box">
+      <strong>Plain-English Summary:</strong> Dearly runs completely on your phone. Your wife's name, pet names, inside jokes, memories, phone number, message history, and reminder schedules never leave your device and are never transmitted to any developer server, analytics provider, or advertising network.
+    </div>
+
+    <h2>1. Information You Enter &amp; Where It Is Stored</h2>
+    <p>
+      All data you create inside Dearly—including profile details, Personalization Vault entries, generated or sent message history, and reminder preferences—is stored exclusively in local storage on your device. We do not operate cloud servers, user accounts, or remote databases for Dearly.
+    </p>
+
+    <h2>2. On-Device AI Processing</h2>
+    <p>
+      Dearly generates text messages locally on your device using your operating system's built-in on-device AI engine when available:
+    </p>
+    <ul>
+      <li><strong>Android:</strong> Gemini Nano via Google ML Kit GenAI Prompt API and Android AICore (processed locally on-device).</li>
+      <li><strong>iOS:</strong> Apple Foundation Models (Apple Intelligence, processed locally on-device).</li>
+      <li><strong>Offline Fallback:</strong> Dearly's built-in local craft engine on devices without native AI hardware.</li>
+    </ul>
+    <p>
+      Dearly itself does not transmit prompts, personal vault entries, or generated notes over the internet.
+    </p>
+
+    <h2>3. Data Collection, Analytics, &amp; Ads</h2>
+    <ul>
+      <li>We collect <strong>no personal data</strong>.</li>
+      <li>We include <strong>no advertising SDKs</strong> and show no ads.</li>
+      <li>We include <strong>no third-party analytics, tracking pixels, or crash telemetry</strong> that transmit personal information.</li>
+    </ul>
+
+    <h2>4. Permissions &amp; Messaging Handoff</h2>
+    <ul>
+      <li><strong>Notifications (Optional):</strong> Requested only if you enable Daily Nudge Reminders so your device can deliver local scheduled reminders.</li>
+      <li><strong>SMS, WhatsApp, &amp; Share Sheet:</strong> When you tap "Text Her", "WhatsApp", or "Share", Dearly hands the drafted text directly to your chosen messaging app using standard operating system intents. Dearly never reads your SMS inbox, contacts list, or sent conversations.</li>
+    </ul>
+
+    <h2>5. Deleting Your Data</h2>
+    <p>
+      Because all data resides locally on your device, you can delete individual Vault items or History entries inside the app at any time, or clear all data permanently by uninstalling Dearly or clearing the app's storage in Android/iOS Settings.
+    </p>
+
+    <h2>6. Children's Privacy</h2>
+    <p>
+      Dearly is designed for adults writing messages to their spouse and is not directed to children under 13. Because Dearly collects no data, no personal information from children is collected.
+    </p>
+
+    <h2>7. Changes &amp; Contact</h2>
+    <p>
+      If this policy is ever updated, the revised version will be posted on this page with an updated effective date. For questions about Dearly's privacy practices, contact the developer via the GitHub repository at <a href="https://github.com/rjlipari21/dearly">github.com/rjlipari21/dearly</a>.
+    </p>
+
+    <footer>
+      Dearly — Unique On-Device Notes for Her · Private by design.
+    </footer>
+  </main>
+</body>
+</html>
