@@ -6,11 +6,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useApp } from './context/AppContext';
 import { ComposeScreen } from './screens/ComposeScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
+import { PhotosScreen } from './screens/PhotosScreen';
 import { RemindersScreen } from './screens/RemindersScreen';
 import { VaultScreen } from './screens/VaultScreen';
 import { COLORS, RADIUS, SHADOW } from './theme/tokens';
 
-type TabKey = 'compose' | 'vault' | 'history' | 'reminders';
+type TabKey = 'compose' | 'photos' | 'vault' | 'history' | 'reminders';
 
 const TABS: Array<{
   key: TabKey;
@@ -23,6 +24,12 @@ const TABS: Array<{
     label: 'Compose',
     icon: 'sparkles-outline',
     activeIcon: 'sparkles',
+  },
+  {
+    key: 'photos',
+    label: 'Photos',
+    icon: 'images-outline',
+    activeIcon: 'images',
   },
   {
     key: 'vault',
@@ -38,7 +45,7 @@ const TABS: Array<{
   },
   {
     key: 'reminders',
-    label: 'Reminders',
+    label: 'Alerts',
     icon: 'notifications-outline',
     activeIcon: 'notifications',
   },
@@ -46,7 +53,7 @@ const TABS: Array<{
 
 export function AppShell() {
   const [activeTab, setActiveTab] = useState<TabKey>('compose');
-  const { history } = useApp();
+  const { history, photoMemories, selectPhotoMemoryForCompose } = useApp();
 
   return (
     <View style={styles.outerWrapper}>
@@ -58,6 +65,15 @@ export function AppShell() {
             <ComposeScreen
               onOpenAIStatus={() => setActiveTab('reminders')}
               onOpenVault={() => setActiveTab('vault')}
+              onOpenPhotos={() => setActiveTab('photos')}
+            />
+          )}
+          {activeTab === 'photos' && (
+            <PhotosScreen
+              onCraftFromPhoto={(memory) => {
+                selectPhotoMemoryForCompose(memory.id);
+                setActiveTab('compose');
+              }}
             />
           )}
           {activeTab === 'vault' && <VaultScreen />}
@@ -68,6 +84,12 @@ export function AppShell() {
         <View style={styles.tabBar}>
           {TABS.map((tab) => {
             const active = tab.key === activeTab;
+            const badgeCount =
+              tab.key === 'history'
+                ? history.length
+                : tab.key === 'photos'
+                  ? photoMemories.length
+                  : 0;
             return (
               <Pressable
                 key={tab.key}
@@ -79,19 +101,20 @@ export function AppShell() {
                 <View style={[styles.tabPill, active && styles.tabPillActive]}>
                   <Ionicons
                     name={active ? tab.activeIcon : tab.icon}
-                    size={20}
+                    size={19}
                     color={active ? COLORS.primary : COLORS.inkTertiary}
                   />
-                  {tab.key === 'history' && history.length > 0 && (
+                  {badgeCount > 0 && (
                     <View style={styles.countDot}>
                       <Text style={styles.countDotText}>
-                        {history.length > 99 ? '99+' : history.length}
+                        {badgeCount > 99 ? '99+' : badgeCount}
                       </Text>
                     </View>
                   )}
                 </View>
                 <Text
                   style={[styles.tabLabel, active && styles.tabLabelActive]}
+                  numberOfLines={1}
                 >
                   {tab.label}
                 </Text>
@@ -134,7 +157,7 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.border,
     paddingTop: 8,
     paddingBottom: Platform.OS === 'ios' ? 6 : 10,
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
   },
   tabItem: {
     flex: 1,
@@ -142,7 +165,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   tabPill: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: RADIUS.pill,
     position: 'relative',
@@ -151,7 +174,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primarySoft,
   },
   tabLabel: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '600',
     color: COLORS.inkTertiary,
   },
@@ -162,7 +185,7 @@ const styles = StyleSheet.create({
   countDot: {
     position: 'absolute',
     top: -1,
-    right: 4,
+    right: 2,
     minWidth: 16,
     height: 16,
     borderRadius: 8,

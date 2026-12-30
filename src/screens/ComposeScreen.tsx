@@ -31,15 +31,20 @@ import type { LengthId, OccasionId, ToneId } from '../types';
 interface ComposeScreenProps {
   onOpenAIStatus: () => void;
   onOpenVault: () => void;
+  onOpenPhotos: () => void;
 }
 
 export function ComposeScreen({
   onOpenAIStatus,
   onOpenVault,
+  onOpenPhotos,
 }: ComposeScreenProps) {
   const {
     profile,
     vault,
+    photoMemories,
+    selectedPhotoMemoryId,
+    selectPhotoMemoryForCompose,
     history,
     aiStatus,
     currentDraft,
@@ -57,6 +62,11 @@ export function ComposeScreen({
   const [pinnedVaultId, setPinnedVaultId] = useState<string | null>(null);
   const [sessionAvoidTexts, setSessionAvoidTexts] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
+
+  const selectedPhotoMemory = useMemo(
+    () => photoMemories.find((m) => m.id === selectedPhotoMemoryId) ?? null,
+    [photoMemories, selectedPhotoMemoryId]
+  );
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -89,6 +99,7 @@ export function ComposeScreen({
       length,
       contextNote,
       pinnedVaultIds: pinnedVaultId ? [pinnedVaultId] : [],
+      photoMemory: selectedPhotoMemory ?? undefined,
       avoidTexts: avoidList,
     });
 
@@ -363,6 +374,70 @@ export function ComposeScreen({
             })}
           </ScrollView>
         </View>
+
+        <View style={styles.divider} />
+
+        {/* Photo Memory Inspiration */}
+        <View style={styles.controlGroup}>
+          <View style={styles.rowBetween}>
+            <Text style={styles.sectionLabel}>PHOTO MEMORY INSPIRATION</Text>
+            <Pressable onPress={onOpenPhotos}>
+              <Text style={styles.inlineLink}>
+                {photoMemories.length > 0
+                  ? `Photos (${photoMemories.length})`
+                  : 'Scan Albums'}
+              </Text>
+            </Pressable>
+          </View>
+
+          {selectedPhotoMemory ? (
+            <View style={styles.selectedPhotoBanner}>
+              <Ionicons name="images" size={16} color={COLORS.primary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.selectedPhotoTitle} numberOfLines={1}>
+                  {selectedPhotoMemory.albumTitle} · {selectedPhotoMemory.matchConfidence}% match
+                </Text>
+                <Text style={styles.selectedPhotoSummary} numberOfLines={2}>
+                  {selectedPhotoMemory.sceneSummary}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => selectPhotoMemoryForCompose(null)}
+                hitSlop={8}
+                accessibilityLabel="Clear selected photo memory"
+              >
+                <Ionicons name="close-circle" size={18} color={COLORS.inkTertiary} />
+              </Pressable>
+            </View>
+          ) : photoMemories.length > 0 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.horizontalPills}
+            >
+              {photoMemories.slice(0, 6).map((mem) => (
+                <Pressable
+                  key={mem.id}
+                  onPress={() => selectPhotoMemoryForCompose(mem.id)}
+                  style={styles.vaultPinPill}
+                >
+                  <Ionicons name="image-outline" size={13} color={COLORS.primary} />
+                  <Text style={styles.vaultPinText} numberOfLines={1}>
+                    {mem.sceneSummary}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : (
+            <Pressable onPress={onOpenPhotos} style={styles.photoPromptRow}>
+              <Ionicons name="scan-outline" size={15} color={COLORS.primary} />
+              <Text style={styles.photoPromptText}>
+                Scan local albums with {displayName}’s profile photo to craft texts from real moments
+              </Text>
+              <Ionicons name="chevron-forward" size={15} color={COLORS.inkTertiary} />
+            </Pressable>
+          )}
+        </View>
       </View>
 
       {/* Main CTA */}
@@ -626,5 +701,44 @@ const styles = StyleSheet.create({
   privacyText: {
     fontSize: 12,
     color: COLORS.inkTertiary,
+  },
+  selectedPhotoBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: '#E9C5CC',
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  selectedPhotoTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+  selectedPhotoSummary: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: COLORS.ink,
+    marginTop: 2,
+  },
+  photoPromptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FCF9F5',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  photoPromptText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    color: COLORS.inkSecondary,
   },
 });

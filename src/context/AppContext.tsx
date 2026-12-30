@@ -22,6 +22,7 @@ import {
   DEFAULT_VAULT,
   loadAppState,
   saveHistory,
+  savePhotoMemories,
   saveProfile,
   saveReminders,
   saveVault,
@@ -31,6 +32,7 @@ import type {
   GenerationRequest,
   HistoryEntry,
   ReminderSettings,
+  ScannedPhotoMemory,
   VaultCategory,
   VaultItem,
   WifeProfile,
@@ -40,6 +42,8 @@ interface AppContextValue {
   hydrated: boolean;
   profile: WifeProfile;
   vault: VaultItem[];
+  photoMemories: ScannedPhotoMemory[];
+  selectedPhotoMemoryId: string | null;
   history: HistoryEntry[];
   reminders: ReminderSettings;
   aiStatus: DeviceAIStatus;
@@ -49,6 +53,12 @@ interface AppContextValue {
   updateProfile: (patch: Partial<WifeProfile>) => void;
   addVaultItem: (category: VaultCategory, text: string) => void;
   deleteVaultItem: (id: string) => void;
+  addScannedPhotoMemories: (items: ScannedPhotoMemory[]) => void;
+  updatePhotoMemorySummary: (id: string, sceneSummary: string) => void;
+  deletePhotoMemory: (id: string) => void;
+  clearPhotoMemories: () => void;
+  selectPhotoMemoryForCompose: (id: string | null) => void;
+  savePhotoMemoryToVault: (memory: ScannedPhotoMemory) => void;
   updateReminders: (patch: Partial<ReminderSettings>) => Promise<string>;
   refreshAIStatus: () => Promise<DeviceAIStatus>;
   warmupAI: () => Promise<boolean>;
@@ -80,6 +90,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [profile, setProfile] = useState<WifeProfile>(DEFAULT_PROFILE);
   const [vault, setVault] = useState<VaultItem[]>(DEFAULT_VAULT);
+  const [photoMemories, setPhotoMemories] = useState<ScannedPhotoMemory[]>([]);
+  const [selectedPhotoMemoryId, setSelectedPhotoMemoryId] = useState<string | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [reminders, setReminders] = useState<ReminderSettings>(DEFAULT_REMINDERS);
   const [aiStatus, setAiStatus] = useState<DeviceAIStatus>(INITIAL_AI_STATUS);
@@ -104,6 +116,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!active) return;
       setProfile(persisted.profile);
       setVault(persisted.vault);
+      setPhotoMemories(persisted.photoMemories);
       setHistory(persisted.history);
       setReminders(persisted.reminders);
       setAiStatus(status);
@@ -159,6 +172,55 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return next;
     });
   }, []);
+
+  const addScannedPhotoMemories = useCallback((items: ScannedPhotoMemory[]) => {
+    if (items.length === 0) return;
+    setPhotoMemories((prev) => {
+      const existingAssets = new Set(prev.map((m) => m.assetId));
+      const fresh = items.filter((item) => !existingAssets.has(item.assetId));
+      const next = [...fresh, ...prev].slice(0, 120);
+      savePhotoMemories(next).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const updatePhotoMemorySummary = useCallback((id: string, sceneSummary: string) => {
+    const trimmed = sceneSummary.trim();
+    if (!trimmed) return;
+    setPhotoMemories((prev) => {
+      const next = prev.map((m) =>
+        m.id === id ? { ...m, sceneSummary: trimmed } : m
+      );
+      savePhotoMemories(next).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const deletePhotoMemory = useCallback((id: string) => {
+    setPhotoMemories((prev) => {
+      const next = prev.filter((m) => m.id !== id);
+      savePhotoMemories(next).catch(() => {});
+      return next;
+    });
+    setSelectedPhotoMemoryId((prev) => (prev === id ? null : prev));
+  }, []);
+
+  const clearPhotoMemories = useCallback(() => {
+    setPhotoMemories([]);
+    setSelectedPhotoMemoryId(null);
+    savePhotoMemories([]).catch(() => {});
+  }, []);
+
+  const selectPhotoMemoryForCompose = useCallback((id: string | null) => {
+    setSelectedPhotoMemoryId(id);
+  }, []);
+
+  const savePhotoMemoryToVault = useCallback(
+    (memory: ScannedPhotoMemory) => {
+      addVaultItem('memory', memory.sceneSummary);
+    },
+    [addVaultItem]
+  );
 
   const updateReminders = useCallback(
     async (patch: Partial<ReminderSettings>): Promise<string> => {
@@ -225,6 +287,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         engine: draft.engine,
         uniquenessScore: draft.uniqueness.score,
         usedVaultIds,
+        photoMemoryId: draft.photoMemoryId,
         createdAt: draft.createdAt,
         sentAt: markAsSent ? now : undefined,
         sentVia,
@@ -265,6 +328,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
       }
 
+      if (draft.photoMemoryId) {
+        setPhotoMemories((prev) => {
+          const next = prev.map((m) =>
+            m.id === draft.photoMemoryId
+              ? { ...m, usedCount: m.usedCount + 1, lastUsedAt: now }
+              : m
+          );
+          savePhotoMemories(next).catch(() => {});
+          return next;
+        });
+      }
+
       return entry;
     },
     []
@@ -298,6 +373,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       hydrated,
       profile,
       vault,
+      photoMemories,
+      selectedPhotoMemoryId,
       history,
       reminders,
       aiStatus,
@@ -307,6 +384,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updateProfile,
       addVaultItem,
       deleteVaultItem,
+      addScannedPhotoMemories,
+      updatePhotoMemorySummary,
+      deletePhotoMemory,
+      clearPhotoMemories,
+      selectPhotoMemoryForCompose,
+      savePhotoMemoryToVault,
       updateReminders,
       refreshAIStatus,
       warmupAI,
@@ -322,6 +405,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       hydrated,
       profile,
       vault,
+      photoMemories,
+      selectedPhotoMemoryId,
       history,
       reminders,
       aiStatus,
@@ -331,6 +416,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updateProfile,
       addVaultItem,
       deleteVaultItem,
+      addScannedPhotoMemories,
+      updatePhotoMemorySummary,
+      deletePhotoMemory,
+      clearPhotoMemories,
+      selectPhotoMemoryForCompose,
+      savePhotoMemoryToVault,
       updateReminders,
       refreshAIStatus,
       warmupAI,

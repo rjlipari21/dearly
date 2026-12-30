@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {
   HistoryEntry,
   ReminderSettings,
+  ScannedPhotoMemory,
   VaultItem,
   WifeProfile,
 } from '../types';
@@ -11,6 +12,7 @@ const KEYS = {
   VAULT: '@dearly/vault_v1',
   HISTORY: '@dearly/history_v1',
   REMINDERS: '@dearly/reminders_v1',
+  PHOTO_MEMORIES: '@dearly/photo_memories_v1',
 };
 
 export const DEFAULT_PROFILE: WifeProfile = {
@@ -74,6 +76,7 @@ export interface PersistedAppState {
   vault: VaultItem[];
   history: HistoryEntry[];
   reminders: ReminderSettings;
+  photoMemories: ScannedPhotoMemory[];
 }
 
 async function readJson<T>(key: string, fallback: T): Promise<T> {
@@ -87,13 +90,14 @@ async function readJson<T>(key: string, fallback: T): Promise<T> {
 }
 
 export async function loadAppState(): Promise<PersistedAppState> {
-  const [profile, vault, history, reminders] = await Promise.all([
+  const [profile, vault, history, reminders, photoMemories] = await Promise.all([
     readJson<WifeProfile>(KEYS.PROFILE, DEFAULT_PROFILE),
     readJson<VaultItem[]>(KEYS.VAULT, DEFAULT_VAULT),
     readJson<HistoryEntry[]>(KEYS.HISTORY, []),
     readJson<ReminderSettings>(KEYS.REMINDERS, DEFAULT_REMINDERS),
+    readJson<ScannedPhotoMemory[]>(KEYS.PHOTO_MEMORIES, []),
   ]);
-  return { profile, vault, history, reminders };
+  return { profile, vault, history, reminders, photoMemories };
 }
 
 export async function saveProfile(profile: WifeProfile): Promise<void> {
@@ -110,4 +114,10 @@ export async function saveHistory(history: HistoryEntry[]): Promise<void> {
 
 export async function saveReminders(reminders: ReminderSettings): Promise<void> {
   await AsyncStorage.setItem(KEYS.REMINDERS, JSON.stringify(reminders));
+}
+
+export async function savePhotoMemories(
+  photoMemories: ScannedPhotoMemory[]
+): Promise<void> {
+  await AsyncStorage.setItem(KEYS.PHOTO_MEMORIES, JSON.stringify(photoMemories));
 }

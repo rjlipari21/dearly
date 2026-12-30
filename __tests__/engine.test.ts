@@ -230,4 +230,68 @@ describe('generator orchestrator', () => {
     expect(draft.text.length).toBeGreaterThan(20);
     expect(draft.uniqueness.score).toBe(100);
   });
+
+  it('injects analyzed photo memory details into on-device prompt and generated draft', async () => {
+    const samplePhoto = {
+      id: 'photo_1',
+      assetId: 'asset_1',
+      uri: 'file:///photo.jpg',
+      albumTitle: 'Lisbon Trip',
+      takenAt: '2026-09-12T16:20:00.000Z',
+      matchConfidence: 93,
+      faceCount: 1,
+      sceneSummary: 'Smiling over iced coffee at a sunny outdoor cafe table in a cream sweater.',
+      sceneLabels: ['Coffee', 'Cafe', 'Sunshine', 'Smile'],
+      mood: 'joyful and relaxed',
+      analysisEngine: 'gemini-nano-multimodal',
+      scannedAt: '2026-12-30T06:00:00.000Z',
+      usedCount: 0,
+    };
+
+    const { userPrompt } = buildOnDevicePrompt({
+      profile: DEFAULT_PROFILE,
+      request: {
+        occasion: 'thinking_of_you',
+        tone: 'warm',
+        length: 'medium',
+        photoMemory: samplePhoto,
+      },
+      selectedVault: [],
+      history: [],
+      angle: CREATIVE_ANGLES[0],
+    });
+
+    expect(userPrompt).toContain('Smiling over iced coffee');
+    expect(userPrompt).toContain('Coffee, Cafe, Sunshine, Smile');
+    expect(userPrompt).toContain('Lisbon Trip');
+
+    const draft = await generateUniqueWifeText(
+      {
+        profile: DEFAULT_PROFILE,
+        vault: DEFAULT_VAULT,
+        history: [],
+        request: {
+          occasion: 'thinking_of_you',
+          tone: 'warm',
+          length: 'medium',
+          photoMemory: samplePhoto,
+        },
+      },
+      {
+        getStatus: async () => ({
+          available: false,
+          engine: 'local-fallback',
+          engineName: 'Local Craft Engine',
+          status: 'unavailable',
+          reason: 'Fallback test',
+          supportsDownload: false,
+        }),
+      }
+    );
+
+    expect(draft.photoMemoryId).toBe('photo_1');
+    expect(draft.photoMemorySummary).toBe(samplePhoto.sceneSummary);
+    expect(draft.angleLabel).toBe('Photo · Lisbon Trip');
+    expect(draft.text.toLowerCase()).toContain('iced coffee');
+  });
 });

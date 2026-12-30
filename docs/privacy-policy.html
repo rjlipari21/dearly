@@ -97,31 +97,32 @@
 
     <h2>1. Information You Enter &amp; Where It Is Stored</h2>
     <p>
-      All data you create inside Dearly—including profile details, Personalization Vault entries, generated or sent message history, and reminder preferences—is stored exclusively in local storage on your device. We do not operate cloud servers, user accounts, or remote databases for Dearly.
+      All data you create inside Dearly—including profile details, your wife's reference profile photo, Personalization Vault entries, scanned photo memory summaries, generated or sent message history, and reminder preferences—is stored exclusively in local storage on your device. We do not operate cloud servers, user accounts, or remote databases for Dearly.
     </p>
 
-    <h2>2. On-Device AI Processing</h2>
+    <h2>2. On-Device AI &amp; Local Photo Analysis</h2>
     <p>
-      Dearly generates text messages locally on your device using your operating system's built-in on-device AI engine when available:
+      Dearly generates text messages and analyzes your selected local photo albums entirely on your device:
     </p>
     <ul>
-      <li><strong>Android:</strong> Gemini Nano via Google ML Kit GenAI Prompt API and Android AICore (processed locally on-device).</li>
-      <li><strong>iOS:</strong> Apple Foundation Models (Apple Intelligence, processed locally on-device).</li>
+      <li><strong>Android:</strong> On-device Google ML Kit Face Detection matches faces against your chosen reference photo locally, and Gemini Nano via Google ML Kit GenAI Prompt API (Android AICore) analyzes photo scenes and drafts messages locally on-device.</li>
+      <li><strong>iOS:</strong> Apple's built-in Vision framework matches faces and classifies photo scenes locally on the Neural Engine, paired with Apple Foundation Models (Apple Intelligence) on-device.</li>
       <li><strong>Offline Fallback:</strong> Dearly's built-in local craft engine on devices without native AI hardware.</li>
     </ul>
     <p>
-      Dearly itself does not transmit prompts, personal vault entries, or generated notes over the internet.
+      <strong>No photos, facial feature vectors, prompts, vault entries, or generated notes are ever uploaded, transmitted, or shared over the internet.</strong>
     </p>
 
     <h2>3. Data Collection, Analytics, &amp; Ads</h2>
     <ul>
-      <li>We collect <strong>no personal data</strong>.</li>
+      <li>We collect <strong>no personal data</strong> and <strong>no biometric or photo data</strong>.</li>
       <li>We include <strong>no advertising SDKs</strong> and show no ads.</li>
       <li>We include <strong>no third-party analytics, tracking pixels, or crash telemetry</strong> that transmit personal information.</li>
     </ul>
 
     <h2>4. Permissions &amp; Messaging Handoff</h2>
     <ul>
+      <li><strong>Photos / Media Images (Optional, Photo-Only):</strong> Requested only if you choose a spouse profile photo or scan local photo albums inside the Memories tab. Access is strictly read-only for images (no video/audio access), runs 100% locally on your device, and you can revoke access or clear scanned photo memories at any time.</li>
       <li><strong>Notifications (Optional):</strong> Requested only if you enable Daily Nudge Reminders so your device can deliver local scheduled reminders.</li>
       <li><strong>SMS, WhatsApp, &amp; Share Sheet:</strong> When you tap "Text Her", "WhatsApp", or "Share", Dearly hands the drafted text directly to your chosen messaging app using standard operating system intents. Dearly never reads your SMS inbox, contacts list, or sent conversations.</li>
     </ul>

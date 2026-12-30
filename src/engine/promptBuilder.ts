@@ -296,6 +296,25 @@ export function buildOnDevicePrompt(params: {
     userLines.push(`Happening right now / extra context: ${request.contextNote.trim()}`);
   }
 
+  if (request.photoMemory) {
+    const photo = request.photoMemory;
+    const takenLabel = photo.takenAt
+      ? new Date(photo.takenAt).toLocaleDateString(undefined, {
+          month: 'long',
+          year: 'numeric',
+        })
+      : '';
+    userLines.push(
+      'Photo memory of her found on your phone (weave specific visual details from this photo naturally, as if you just came across it and smiled):',
+      `- What is in the photo: ${photo.sceneSummary}`,
+      photo.sceneLabels.length > 0
+        ? `- Visual elements: ${photo.sceneLabels.join(', ')}`
+        : '',
+      `- Mood: ${photo.mood}`,
+      `- Album / timing: ${photo.albumTitle}${takenLabel ? ` (${takenLabel})` : ''}`
+    );
+  }
+
   if (vaultLines.length > 0) {
     userLines.push(
       'Weave at least one of these personal details naturally (do not force all of them):',
@@ -323,6 +342,6 @@ export function buildOnDevicePrompt(params: {
 
   return {
     systemPrompt,
-    userPrompt: userLines.join('\n'),
+    userPrompt: userLines.filter(Boolean).join('\n'),
   };
 }

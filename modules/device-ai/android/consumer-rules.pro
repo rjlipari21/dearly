@@ -1,3 +1,4 @@
 -keep class expo.modules.deviceai.** { *; }
 -keep class com.google.mlkit.genai.** { *; }
+-keep class com.google.mlkit.vision.** { *; }
 -keep class com.google.android.aicore.** { *; }

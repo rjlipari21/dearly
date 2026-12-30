@@ -44,6 +44,42 @@ export interface WifeProfile {
   yourSignOff: string;
   emojisEnabled: boolean;
   preferredChannel: 'sms' | 'whatsapp';
+  profilePhotoUri?: string;
+  profilePhotoVerified?: boolean;
+  profilePhotoNote?: string;
+}
+
+export interface LocalPhotoAlbum {
+  id: string;
+  title: string;
+  assetCount: number;
+  isAllPhotos?: boolean;
+  isDemo?: boolean;
+}
+
+export interface ScannedPhotoMemory {
+  id: string;
+  assetId: string;
+  uri: string;
+  albumTitle: string;
+  takenAt?: string;
+  matchConfidence: number; // 0-100
+  faceCount: number;
+  sceneSummary: string;
+  sceneLabels: string[];
+  mood: string;
+  analysisEngine: string;
+  scannedAt: string;
+  usedCount: number;
+  lastUsedAt?: string;
+}
+
+export interface PhotoScanProgress {
+  total: number;
+  scanned: number;
+  matched: number;
+  currentAlbum: string;
+  phase: 'idle' | 'scanning' | 'analyzing' | 'done';
 }
 
 export interface UniquenessReport {
@@ -67,6 +103,9 @@ export interface GeneratedDraft {
   attempts: number;
   angleLabel: string;
   usedVaultItems: VaultItem[];
+  photoMemoryId?: string;
+  photoMemoryUri?: string;
+  photoMemorySummary?: string;
   uniqueness: UniquenessReport;
   createdAt: string;
   contextNote?: string;
@@ -81,6 +120,7 @@ export interface HistoryEntry {
   engine: DeviceAIEngineId;
   uniquenessScore: number;
   usedVaultIds: string[];
+  photoMemoryId?: string;
   createdAt: string;
   sentAt?: string;
   sentVia?: 'sms' | 'whatsapp' | 'copy' | 'share';
@@ -103,6 +143,7 @@ export interface GenerationRequest {
   length: LengthId;
   contextNote?: string;
   pinnedVaultIds?: string[];
+  photoMemory?: ScannedPhotoMemory;
   avoidTexts?: string[];
 }
 

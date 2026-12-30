@@ -2,7 +2,7 @@
   "expo": {
     "name": "Dearly",
     "slug": "dearly",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "scheme": "dearly",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -16,15 +16,16 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.rjlipari21.dearly",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "infoPlist": {
         "LSApplicationQueriesSchemes": ["whatsapp", "sms"],
-        "NSUserNotificationsUsageDescription": "Dearly sends gentle daily reminders to text your wife something thoughtful."
+        "NSUserNotificationsUsageDescription": "Dearly sends gentle daily reminders to text your wife something thoughtful.",
+        "NSPhotoLibraryUsageDescription": "Dearly scans your selected photo albums strictly on-device to recognize photos of your wife and analyze moments for crafting unique text messages."
       }
     },
     "android": {
       "package": "com.rjlipari21.dearly",
-      "versionCode": 1,
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#FAF6F1",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -32,10 +33,14 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": ["android.permission.POST_NOTIFICATIONS"],
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.READ_MEDIA_IMAGES"
+      ],
       "blockedPermissions": [
         "android.permission.READ_PHONE_STATE",
-        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ]
     },
@@ -48,6 +53,21 @@
         "expo-notifications",
         {
           "color": "#B84A5E"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Dearly to select a reference profile photo of your wife strictly on-device."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow Dearly to scan your chosen local photo albums strictly on-device to find photos of your wife and craft unique text messages.",
+          "savePhotosPermission": false,
+          "isAccessMediaLocationEnabled": false,
+          "granularPermissions": ["photo"]
         }
       ],
       [

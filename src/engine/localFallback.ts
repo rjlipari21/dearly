@@ -237,6 +237,28 @@ function generateCandidates(
   return results;
 }
 
+function buildPhotoWeaves(
+  profile: WifeProfile,
+  photoSummary: string,
+  albumTitle: string
+): string[] {
+  const cleaned = cleanPhrase(photoSummary);
+  const lowerStart =
+    cleaned.length > 1 ? cleaned.charAt(0).toLowerCase() + cleaned.slice(1) : cleaned;
+  const name = profile.wifeName.trim() || 'love';
+  const albumBit =
+    albumTitle && !albumTitle.toLowerCase().includes('all recent')
+      ? ` in our ${albumTitle} photos`
+      : ' on my phone';
+
+  return [
+    `Just scrolled past that photo of you${albumBit}—${lowerStart}—and couldn't stop smiling, ${name}.`,
+    `Still thinking about that photo of you: ${lowerStart}. Honestly one of my all-time favorites.`,
+    `Came across that shot of you${albumBit} (${lowerStart}) and immediately missed you a little extra.`,
+    `That photo of you—${lowerStart}—stopped me mid-scroll today. You really make every moment better.`,
+  ];
+}
+
 /**
  * Generates a natural, personalized offline message and selects the highest-uniqueness candidate
  * against past history. Used automatically when hardware AI (Apple Intelligence / Gemini Nano)
@@ -250,7 +272,26 @@ export function generateLocalFallbackText(params: {
 }): string {
   const { profile, request, selectedVault, pastReferences } = params;
   const slots = buildSlots(profile, selectedVault, request.contextNote);
-  const candidates = generateCandidates(request.occasion, request.tone, request.length, slots);
+  let candidates = generateCandidates(request.occasion, request.tone, request.length, slots);
+
+  if (request.photoMemory?.sceneSummary) {
+    const photoLeads = buildPhotoWeaves(
+      profile,
+      request.photoMemory.sceneSummary,
+      request.photoMemory.albumTitle
+    );
+    const closer = profile.emojisEnabled ? ' 🤍' : '';
+    const photoCandidates = photoLeads.map((lead) =>
+      request.length === 'short'
+        ? lead
+        : `${lead} ${
+            slots.context
+              ? `Especially with ${slots.context} today, I'm so glad I get to do life with you.${closer}`
+              : `Can't wait to make a hundred more moments like that with you.${closer}`
+          }`
+    );
+    candidates = [...photoCandidates, ...candidates];
+  }
 
   // Score every candidate against history and pick from the top novel options
   const scored = candidates

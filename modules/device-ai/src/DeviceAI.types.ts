@@ -46,3 +46,25 @@ export interface DeviceAIDownloadProgressEvent {
   bytesDownloaded: number;
   error?: string;
 }
+
+export interface ProfileFaceCheckResult {
+  hasFace: boolean;
+  faceCount: number;
+  qualityNote: string;
+  engine: string;
+}
+
+export interface FaceMatchResult {
+  matched: boolean;
+  confidence: number; // 0-100
+  faceCount: number;
+  smilingProbability?: number;
+  engine: string;
+}
+
+export interface PhotoSceneAnalysis {
+  summary: string;
+  labels: string[];
+  mood: string;
+  engine: string;
+}

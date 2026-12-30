@@ -114,6 +114,16 @@ export function MessageCard({
         )}
       </View>
 
+      {/* Inspired by Scanned Photo */}
+      {draft.photoMemorySummary && (
+        <View style={styles.photoBox}>
+          <Ionicons name="images-outline" size={14} color={COLORS.primary} />
+          <Text style={styles.photoBoxText} numberOfLines={2}>
+            From photo: {draft.photoMemorySummary}
+          </Text>
+        </View>
+      )}
+
       {/* Woven Vault Context Chips */}
       {draft.usedVaultItems.length > 0 && (
         <View style={styles.vaultRow}>
@@ -276,6 +286,23 @@ const styles = StyleSheet.create({
   tapToEditText: {
     fontSize: 11,
     color: COLORS.inkTertiary,
+  },
+  photoBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: '#FCF6F0',
+    borderWidth: 1,
+    borderColor: '#EADAD0',
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  photoBoxText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    color: COLORS.inkSecondary,
   },
   vaultRow: {
     flexDirection: 'row',
