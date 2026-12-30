@@ -135,38 +135,48 @@ jobs:
 
           node scripts/configure-android-signing.mjs
 
-      - name: Build signed release Android App Bundle (.aab)
+      - name: Build signed release AAB and installable APK
         working-directory: android
-        run: ./gradlew :app:bundleRelease --no-daemon
+        run: ./gradlew :app:bundleRelease :app:assembleRelease --no-daemon
 
-      - name: Verify AAB signature
+      - name: Verify AAB and APK outputs
         run: |
+          set -euo pipefail
           mkdir -p release-output
           cp android/app/build/outputs/bundle/release/app-release.aab release-output/dearly-release.aab
-          ls -lh release-output/dearly-release.aab
+          cp android/app/build/outputs/apk/release/app-release.apk release-output/dearly-install.apk
+          ls -lh release-output/
           jarsigner -verify release-output/dearly-release.aab
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs release-output/dearly-install.apk
+          fi
 
-      - name: Upload downloadable .aab artifact
+      - name: Upload downloadable .aab and .apk artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: dearly-android-release-aab
-          path: release-output/dearly-release.aab
+          name: dearly-android-release-bundles
+          path: |
+            release-output/dearly-release.aab
+            release-output/dearly-install.apk
           retention-days: 30
 
-      - name: Attach direct .aab download to GitHub Release
+      - name: Attach direct .aab and .apk downloads to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           APP_VERSION=$(node -p "require('./app.json').expo.version")
           TAG="v${APP_VERSION}"
-          ASSET="release-output/dearly-${TAG}-release.aab"
-          cp release-output/dearly-release.aab "$ASSET"
+          AAB_ASSET="release-output/dearly-${TAG}-release.aab"
+          APK_ASSET="release-output/dearly-${TAG}-install.apk"
+          cp release-output/dearly-release.aab "$AAB_ASSET"
+          cp release-output/dearly-install.apk "$APK_ASSET"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ASSET" --clobber
+            gh release upload "$TAG" "$AAB_ASSET" "$APK_ASSET" --clobber
           else
-            gh release create "$TAG" "$ASSET" \
-              --title "Dearly ${TAG} — Google Play Release Bundle" \
+            gh release create "$TAG" "$AAB_ASSET" "$APK_ASSET" \
+              --title "Dearly ${TAG} — Android APK & Google Play AAB" \
               --notes-file play-store/whatsnew/whatsnew-en-US
           fi
 
