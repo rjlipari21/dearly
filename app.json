@@ -2,7 +2,7 @@
   "expo": {
     "name": "Dearly",
     "slug": "dearly",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "scheme": "dearly",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -16,7 +16,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.rjlipari21.dearly",
-      "buildNumber": "3",
+      "buildNumber": "4",
       "infoPlist": {
         "LSApplicationQueriesSchemes": ["whatsapp", "sms"],
         "NSUserNotificationsUsageDescription": "Dearly sends gentle daily reminders to text your wife something thoughtful.",
@@ -25,7 +25,7 @@
     },
     "android": {
       "package": "com.rjlipari21.dearly",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#FAF6F1",
         "foregroundImage": "./assets/android-icon-foreground.png",

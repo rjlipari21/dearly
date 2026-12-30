@@ -1,1 +1,1 @@
-v1.1.1 — Fixed an Android bitmap decoding bug where cropped spouse reference photos would not load after tapping Done, added Android picker recovery and verifying feedback, and trimmed unused audio permissions.
+v1.1.2 — Fixed Load Device Photo Albums on Expo SDK 58 (using expo-media-library/legacy) and added direct Google Photos (Android) & Apple Photos (iOS) album browsing via the native Photos picker with persistent on-device thumbnails.

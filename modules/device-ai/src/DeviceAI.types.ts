@@ -68,4 +68,5 @@ export interface PhotoSceneAnalysis {
   labels: string[];
   mood: string;
   engine: string;
+  thumbnailUri?: string;
 }

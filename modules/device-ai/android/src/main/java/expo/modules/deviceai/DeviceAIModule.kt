@@ -491,6 +491,20 @@ class DeviceAIModule : Module() {
             // Fall through to on-device ML Kit label synthesis
           }
 
+          // Persist a lightweight thumbnail in app filesDir so picked Google Photos stay visible
+          val thumbFile = File(
+            ctx.filesDir,
+            "photo_mem_${System.currentTimeMillis()}_${abs(imageUri.hashCode())}.jpg"
+          )
+          val thumbnailUri = try {
+            thumbFile.outputStream().use { out ->
+              bitmap.compress(Bitmap.CompressFormat.JPEG, 82, out)
+            }
+            Uri.fromFile(thumbFile).toString()
+          } catch (_: Exception) {
+            imageUri
+          }
+
           bitmap.recycle()
 
           if (summary.isBlank()) {
@@ -514,7 +528,8 @@ class DeviceAIModule : Module() {
               "summary" to summary,
               "labels" to rawLabels,
               "mood" to mood,
-              "engine" to usedEngine
+              "engine" to usedEngine,
+              "thumbnailUri" to thumbnailUri
             )
           )
         } catch (e: Exception) {

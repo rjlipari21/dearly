@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
-import * as MediaLibrary from 'expo-media-library';
+import * as MediaLibrary from 'expo-media-library/legacy';
 import { Platform } from 'react-native';
 import {
   analyzePhotoScene,
@@ -22,6 +22,7 @@ export interface PickProfilePhotoResult {
 export interface AlbumPermissionResult {
   granted: boolean;
   canAskAgain: boolean;
+  accessPrivileges?: 'all' | 'limited' | 'none';
   message?: string;
 }
 
@@ -188,25 +189,43 @@ export async function pickSpouseProfilePhoto(): Promise<PickProfilePhotoResult> 
 
 export async function ensurePhotoAlbumPermission(): Promise<AlbumPermissionResult> {
   if (Platform.OS === 'web') {
-    return { granted: true, canAskAgain: true };
+    return { granted: true, canAskAgain: true, accessPrivileges: 'all' };
   }
 
   const current = await MediaLibrary.getPermissionsAsync(false, ['photo']);
   if (current.granted) {
-    return { granted: true, canAskAgain: current.canAskAgain };
+    return {
+      granted: true,
+      canAskAgain: current.canAskAgain,
+      accessPrivileges: current.accessPrivileges,
+    };
   }
 
   const requested = await MediaLibrary.requestPermissionsAsync(false, ['photo']);
   if (requested.granted) {
-    return { granted: true, canAskAgain: requested.canAskAgain };
+    return {
+      granted: true,
+      canAskAgain: requested.canAskAgain,
+      accessPrivileges: requested.accessPrivileges,
+    };
   }
 
   return {
     granted: false,
     canAskAgain: requested.canAskAgain,
+    accessPrivileges: requested.accessPrivileges,
     message:
-      'Photo access is needed to scan your selected local albums on-device. You can enable photo access in device Settings.',
+      'Photo access is needed to scan your device albums on-device. Allow Photos access in Settings, or use "Browse Google Photos / Apple Photos" above.',
   };
+}
+
+export async function openManagePhotoAccess(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    await MediaLibrary.presentPermissionsPickerAsync(['photo']);
+  } catch {
+    // Ignore on OS versions that don't support limited permissions picker
+  }
 }
 
 export async function listLocalPhotoAlbums(): Promise<{
@@ -215,7 +234,7 @@ export async function listLocalPhotoAlbums(): Promise<{
 }> {
   if (Platform.OS === 'web') {
     return {
-      permission: { granted: true, canAskAgain: true },
+      permission: { granted: true, canAskAgain: true, accessPrivileges: 'all' },
       albums: DEMO_ALBUMS,
     };
   }
@@ -236,7 +255,7 @@ export async function listLocalPhotoAlbums(): Promise<{
   const mapped: LocalPhotoAlbum[] = rawAlbums
     .filter((a) => a.assetCount > 0)
     .sort((a, b) => b.assetCount - a.assetCount)
-    .slice(0, 24)
+    .slice(0, 30)
     .map((a) => ({
       id: a.id,
       title: a.title,
@@ -283,7 +302,6 @@ export async function scanAlbumForSpousePhotos(
     shouldCancel,
   } = options;
 
-  // Web/preview demo scan when running outside native media library
   if (album.isDemo || Platform.OS === 'web') {
     const items = DEMO_PHOTOS[album.id] ?? DEMO_PHOTOS.demo_recent;
     const matchedMemories: ScannedPhotoMemory[] = [];
@@ -299,7 +317,6 @@ export async function scanAlbumForSpousePhotos(
         currentAlbum: album.title,
         phase: 'analyzing',
       });
-      // Brief pause so scan progress UI feels natural in web preview
       await new Promise((r) => setTimeout(r, 140));
       if (!existingAssetIds.has(item.assetId)) {
         matchedMemories.push({
@@ -389,7 +406,7 @@ export async function scanAlbumForSpousePhotos(
       matchedMemories.push({
         id: `photo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         assetId: asset.id,
-        uri: readableUri,
+        uri: scene.thumbnailUri ?? readableUri,
         albumTitle: album.title,
         takenAt: asset.creationTime
           ? new Date(asset.creationTime).toISOString()
@@ -420,47 +437,111 @@ export async function scanAlbumForSpousePhotos(
 }
 
 /**
- * Lets the user manually pick 1+ photos from any album/folder and runs the same
- * on-device spouse face verification + multimodal scene analysis.
+ * Opens the native OS Photo Picker on the Albums/Collections tab so users can select
+ * photos directly from Google Photos cloud albums (Android System Photo Picker) or
+ * Apple Photos albums (iOS PHPicker), then runs on-device spouse face matching & scene AI.
  */
 export async function pickAndAnalyzePhotosForSpouse(params: {
-  referencePhotoUri: string;
+  referencePhotoUri?: string;
   matchThreshold?: number;
+  filterByFace?: boolean;
+  existingAssetIds?: Set<string>;
+  onProgress?: (progress: PhotoScanProgress) => void;
+  shouldCancel?: () => boolean;
 }): Promise<{
   pickedCount: number;
   matchedMemories: ScannedPhotoMemory[];
+  cancelled: boolean;
 }> {
-  const { referencePhotoUri, matchThreshold = 58 } = params;
+  const {
+    referencePhotoUri,
+    matchThreshold = 60,
+    filterByFace = true,
+    existingAssetIds = new Set<string>(),
+    onProgress,
+    shouldCancel,
+  } = params;
+
   const picked = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     allowsMultipleSelection: true,
-    selectionLimit: 12,
+    selectionLimit: 0,
+    orderedSelection: true,
+    defaultTab: 'albums',
     quality: 0.85,
   });
 
   if (picked.canceled || !picked.assets?.length) {
-    return { pickedCount: 0, matchedMemories: [] };
+    return { pickedCount: 0, matchedMemories: [], cancelled: false };
   }
 
+  const sourceLabel =
+    Platform.OS === 'android'
+      ? 'Google Photos'
+      : Platform.OS === 'ios'
+        ? 'Apple Photos'
+        : 'Picked Album';
+
   const matchedMemories: ScannedPhotoMemory[] = [];
+  const total = picked.assets.length;
 
-  for (const asset of picked.assets) {
+  for (let i = 0; i < total; i += 1) {
+    if (shouldCancel?.()) {
+      return { pickedCount: i, matchedMemories, cancelled: true };
+    }
+
+    const asset = picked.assets[i];
+    const assetKey = asset.assetId ?? asset.uri;
+
+    onProgress?.({
+      total,
+      scanned: i + 1,
+      matched: matchedMemories.length,
+      currentAlbum: sourceLabel,
+      phase: 'scanning',
+    });
+
+    if (existingAssetIds.has(assetKey)) {
+      continue;
+    }
+
     try {
-      const faceMatch = await matchFaceInPhoto(
-        referencePhotoUri,
-        asset.uri,
-        matchThreshold
-      );
-      if (!faceMatch.matched) continue;
+      let confidence = 100;
+      let faceCount = 1;
 
-      const scene = await analyzePhotoScene(asset.uri, asset.fileName ?? 'selected photo');
+      if (filterByFace && referencePhotoUri) {
+        const faceMatch = await matchFaceInPhoto(
+          referencePhotoUri,
+          asset.uri,
+          matchThreshold
+        );
+        if (!faceMatch.matched) {
+          continue;
+        }
+        confidence = faceMatch.confidence;
+        faceCount = faceMatch.faceCount;
+      }
+
+      onProgress?.({
+        total,
+        scanned: i + 1,
+        matched: matchedMemories.length,
+        currentAlbum: sourceLabel,
+        phase: 'analyzing',
+      });
+
+      const scene = await analyzePhotoScene(
+        asset.uri,
+        `from ${sourceLabel}`
+      );
+
       matchedMemories.push({
-        id: `photo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        assetId: asset.assetId ?? asset.uri,
-        uri: asset.uri,
-        albumTitle: 'Picked Photos',
-        matchConfidence: faceMatch.confidence,
-        faceCount: faceMatch.faceCount,
+        id: `photo_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+        assetId: assetKey,
+        uri: scene.thumbnailUri ?? asset.uri,
+        albumTitle: sourceLabel,
+        matchConfidence: confidence,
+        faceCount,
         sceneSummary: scene.summary,
         sceneLabels: scene.labels,
         mood: scene.mood,
@@ -473,5 +554,13 @@ export async function pickAndAnalyzePhotosForSpouse(params: {
     }
   }
 
-  return { pickedCount: picked.assets.length, matchedMemories };
+  onProgress?.({
+    total,
+    scanned: total,
+    matched: matchedMemories.length,
+    currentAlbum: sourceLabel,
+    phase: 'done',
+  });
+
+  return { pickedCount: total, matchedMemories, cancelled: false };
 }
