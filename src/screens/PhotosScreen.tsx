@@ -1,18 +1,23 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { useApp } from '../context/AppContext';
+import {
+  resolveOnlineAlbum,
+  scanOnlineAlbumForSpouse,
+} from '../services/cloudAlbums';
 import { triggerLightHaptic, triggerSuccessHaptic } from '../services/messaging';
 import {
   listLocalPhotoAlbums,
@@ -24,6 +29,8 @@ import {
 } from '../services/photoScanner';
 import { COLORS, FONTS, RADIUS, SHADOW } from '../theme/tokens';
 import type {
+  CloudPhotoProvider,
+  ConnectedCloudAlbum,
   LocalPhotoAlbum,
   PhotoScanProgress,
   ScannedPhotoMemory,
@@ -50,7 +57,11 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
   const {
     profile,
     photoMemories,
+    cloudAlbums,
     updateProfile,
+    addCloudAlbum,
+    updateCloudAlbumMeta,
+    deleteCloudAlbum,
     addScannedPhotoMemories,
     updatePhotoMemorySummary,
     deletePhotoMemory,
@@ -62,7 +73,10 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
   const [limitedAccess, setLimitedAccess] = useState(false);
   const [loadingAlbums, setLoadingAlbums] = useState(false);
   const [pickingPhoto, setPickingPhoto] = useState(false);
-  const [filterPickedByFace, setFilterPickedByFace] = useState(true);
+  const [activeCloudProvider, setActiveCloudProvider] =
+    useState<CloudPhotoProvider | null>(null);
+  const [cloudUrlInput, setCloudUrlInput] = useState('');
+  const [connectingAlbum, setConnectingAlbum] = useState(false);
   const [threshold, setThreshold] = useState(62);
   const [scanning, setScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState<PhotoScanProgress | null>(null);
@@ -72,12 +86,6 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
   const cancelRef = useRef(false);
 
   const wifeName = profile.wifeName.trim() || 'your wife';
-  const cloudPhotosAppLabel =
-    Platform.OS === 'android'
-      ? 'Google Photos'
-      : Platform.OS === 'ios'
-        ? 'Apple Photos'
-        : 'Photos App';
 
   const loadAlbums = async (showSuccessBanner = false) => {
     setLoadingAlbums(true);
@@ -98,11 +106,11 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
       if (showSuccessBanner) {
         if (result.albums.length === 0) {
           setStatusBanner(
-            `No local folders found. Tap "Browse ${cloudPhotosAppLabel} Albums" to select cloud albums directly.`
+            'No local device folders found. Connect a Google Photos or Apple Photos online album above.'
           );
         } else {
           setStatusBanner(
-            `Loaded ${result.albums.length} device album${result.albums.length === 1 ? '' : 's'}. Pick an album below and tap Scan Album.`
+            `Loaded ${result.albums.length} ${Platform.OS === 'ios' ? 'Apple Photos' : 'device'} album${result.albums.length === 1 ? '' : 's'}. Pick one below and tap Scan Local Album.`
           );
         }
       }
@@ -110,7 +118,7 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
       setStatusBanner(
         error instanceof Error
           ? `Could not load device albums: ${error.message}`
-          : 'Could not load device albums. Try Browse Photos App above instead.'
+          : 'Could not load device albums.'
       );
     } finally {
       setLoadingAlbums(false);
@@ -186,7 +194,7 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
       profilePhotoVerified: true,
       profilePhotoNote: 'Preview reference face active for testing album scanning.',
     });
-    setStatusBanner('Preview reference profile ready — tap "Scan Album" below.');
+    setStatusBanner('Preview reference profile ready — select an album below.');
     if (albums.length === 0) {
       loadAlbums(false);
     }
@@ -201,11 +209,56 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
     setStatusBanner('Removed spouse profile photo.');
   };
 
-  const handleBrowsePhotosApp = async () => {
-    if (filterPickedByFace && !profile.profilePhotoUri) {
+  const handlePasteCloudLink = async () => {
+    try {
+      const text = await Clipboard.getStringAsync();
+      if (text?.trim()) {
+        setCloudUrlInput(text.trim());
+      } else {
+        setStatusBanner('Clipboard is empty — copy a shared album link first.');
+      }
+    } catch {
+      setStatusBanner('Paste the album link directly into the box below.');
+    }
+  };
+
+  const handleConnectCloudAlbum = async () => {
+    if (!activeCloudProvider || connectingAlbum) return;
+    setConnectingAlbum(true);
+    setStatusBanner(null);
+
+    try {
+      await triggerLightHaptic();
+      const resolved = await resolveOnlineAlbum(activeCloudProvider, cloudUrlInput);
+      const saved: ConnectedCloudAlbum = {
+        id: `cloud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        provider: resolved.provider,
+        title: resolved.title,
+        shareUrl: resolved.shareUrl,
+        photoCount: resolved.photos.length,
+        addedAt: new Date().toISOString(),
+      };
+      addCloudAlbum(saved);
+      setCloudUrlInput('');
+      setActiveCloudProvider(null);
+      await triggerSuccessHaptic();
       setStatusBanner(
-        `Choose a reference profile photo of ${wifeName} first (or turn off face matching to analyze any picked photos).`
+        `Connected "${saved.title}" (${saved.photoCount} photos). Tap "Scan Album" on it below to find photos of ${wifeName}!`
       );
+    } catch (error) {
+      setStatusBanner(
+        error instanceof Error
+          ? error.message
+          : 'Could not load that online album link.'
+      );
+    } finally {
+      setConnectingAlbum(false);
+    }
+  };
+
+  const handleScanCloudAlbum = async (album: ConnectedCloudAlbum) => {
+    if (!profile.profilePhotoUri) {
+      setStatusBanner(`Choose a reference profile photo of ${wifeName} first.`);
       return;
     }
 
@@ -216,42 +269,46 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
     try {
       await triggerLightHaptic();
       const existingIds = new Set(photoMemories.map((m) => m.assetId));
-      const result = await pickAndAnalyzePhotosForSpouse({
+      const result = await scanOnlineAlbumForSpouse({
+        album,
         referencePhotoUri: profile.profilePhotoUri,
+        maxPhotos: 40,
         matchThreshold: threshold,
-        filterByFace: filterPickedByFace,
         existingAssetIds: existingIds,
         onProgress: setScanProgress,
         shouldCancel: () => cancelRef.current,
       });
 
-      if (result.pickedCount === 0) return;
+      updateCloudAlbumMeta(album.id, {
+        photoCount: result.totalInAlbum,
+        lastScannedAt: new Date().toISOString(),
+      });
 
       if (result.matchedMemories.length > 0) {
         addScannedPhotoMemories(result.matchedMemories);
         await triggerSuccessHaptic();
         setStatusBanner(
-          `Analyzed ${result.matchedMemories.length} of ${result.pickedCount} ${cloudPhotosAppLabel} photo${result.pickedCount === 1 ? '' : 's'} — ready to craft unique texts!`
+          `Scanned ${result.scannedCount} of ${result.totalInAlbum} photos in "${album.title}" — found and analyzed ${result.matchedMemories.length} photo${result.matchedMemories.length === 1 ? '' : 's'} of ${wifeName}!`
         );
       } else {
         setStatusBanner(
           result.cancelled
-            ? `Stopped after checking ${result.pickedCount} photos.`
-            : `Checked ${result.pickedCount} photo${result.pickedCount === 1 ? '' : 's'} from ${cloudPhotosAppLabel} — none matched ${wifeName}'s face at current sensitivity. Try Relaxed sensitivity or toggle off face filtering for dedicated albums.`
+            ? `Stopped scanning "${album.title}" after ${result.scannedCount} photos.`
+            : `Scanned ${result.scannedCount} photos in "${album.title}" — no new face matches at current sensitivity. Try Relaxed sensitivity.`
         );
       }
     } catch (error) {
       setStatusBanner(
         error instanceof Error
-          ? `Could not open ${cloudPhotosAppLabel}: ${error.message}`
-          : `Could not open ${cloudPhotosAppLabel}. Please try again.`
+          ? `Online album scan failed: ${error.message}`
+          : 'Could not scan that online album.'
       );
     } finally {
       setScanning(false);
     }
   };
 
-  const handleScanSelectedAlbum = async () => {
+  const handleScanSelectedLocalAlbum = async () => {
     if (!profile.profilePhotoUri) {
       setStatusBanner(`Choose a reference profile photo of ${wifeName} first.`);
       return;
@@ -288,14 +345,55 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
         setStatusBanner(
           result.cancelled
             ? `Scan stopped after ${result.scannedCount} photos.`
-            : `Scanned ${result.scannedCount} photos in "${album.title}" — no new matches found. Try Relaxed sensitivity or browse ${cloudPhotosAppLabel} albums above.`
+            : `Scanned ${result.scannedCount} photos in "${album.title}" — no new matches found. Try Relaxed sensitivity or connect an online album above.`
         );
       }
     } catch (error) {
       setStatusBanner(
         error instanceof Error
           ? `Album scan error: ${error.message}`
-          : 'Could not scan that album. Please try again.'
+          : 'Could not scan that album.'
+      );
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handlePickIndividualPhotos = async () => {
+    if (!profile.profilePhotoUri) {
+      setStatusBanner(`Choose a reference profile photo of ${wifeName} first.`);
+      return;
+    }
+    cancelRef.current = false;
+    setScanning(true);
+    setStatusBanner(null);
+
+    try {
+      const existingIds = new Set(photoMemories.map((m) => m.assetId));
+      const result = await pickAndAnalyzePhotosForSpouse({
+        referencePhotoUri: profile.profilePhotoUri,
+        matchThreshold: threshold,
+        filterByFace: true,
+        existingAssetIds: existingIds,
+        onProgress: setScanProgress,
+        shouldCancel: () => cancelRef.current,
+      });
+      if (result.pickedCount === 0) return;
+
+      if (result.matchedMemories.length > 0) {
+        addScannedPhotoMemories(result.matchedMemories);
+        await triggerSuccessHaptic();
+        setStatusBanner(
+          `Matched & analyzed ${result.matchedMemories.length} of ${result.pickedCount} picked photo${result.pickedCount === 1 ? '' : 's'}.`
+        );
+      } else {
+        setStatusBanner(
+          `Checked ${result.pickedCount} picked photos — none matched ${wifeName}'s face at current sensitivity.`
+        );
+      }
+    } catch (error) {
+      setStatusBanner(
+        error instanceof Error ? error.message : 'Could not pick photos.'
       );
     } finally {
       setScanning(false);
@@ -310,13 +408,14 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
       style={styles.container}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
     >
       <View style={styles.header}>
         <Text style={styles.title}>Photo Memories</Text>
         <Text style={styles.subtitle}>
-          Select albums from {cloudPhotosAppLabel} or scan local device folders
-          privately on-device. Dearly identifies {wifeName} and analyzes what’s
-          in each photo to craft unique texts.
+          Connect Google Photos or Apple Photos online albums (or local device
+          folders) so Dearly scans entire albums on-device for {wifeName}’s face
+          and analyzes what’s in each shot.
         </Text>
       </View>
 
@@ -336,7 +435,7 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
           <View style={{ flex: 1 }}>
             <Text style={styles.cardTitle}>{wifeName}’s Reference Profile Photo</Text>
             <Text style={styles.cardSubtitle}>
-              Used locally on your device to identify her in your albums
+              Used locally on your device to identify her in albums
             </Text>
           </View>
         </View>
@@ -419,65 +518,272 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
         </View>
       </View>
 
-      {/* Step 2: Select Albums (Google Photos / Apple Photos + Local Device Folders) */}
+      {/* Step 2: Select Online Albums (Google Photos + Apple Photos) & Local Folders */}
       <View style={styles.card}>
         <View style={styles.stepHeader}>
           <View style={styles.stepBadge}>
             <Text style={styles.stepBadgeText}>2</Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.cardTitle}>
-              Scan {cloudPhotosAppLabel} &amp; Device Albums
-            </Text>
+            <Text style={styles.cardTitle}>Select Photo Albums to Scan</Text>
             <Text style={styles.cardSubtitle}>
-              {Platform.OS === 'android'
-                ? 'Opens Google Photos Collections & Albums or scans local folders'
+              Connect entire Google Photos or Apple Photos online albums
+            </Text>
+          </View>
+        </View>
+
+        {/* Two Dedicated Provider Buttons */}
+        <View style={styles.providerRow}>
+          <Pressable
+            onPress={() => {
+              triggerLightHaptic();
+              setActiveCloudProvider((prev) =>
+                prev === 'google_photos' ? null : 'google_photos'
+              );
+              setCloudUrlInput('');
+            }}
+            style={({ pressed }) => [
+              styles.providerBtn,
+              activeCloudProvider === 'google_photos' && styles.providerBtnActive,
+              { opacity: pressed ? 0.85 : 1 },
+            ]}
+          >
+            <Ionicons
+              name="logo-google"
+              size={17}
+              color={
+                activeCloudProvider === 'google_photos'
+                  ? COLORS.white
+                  : '#2E6BD9'
+              }
+            />
+            <View style={{ flex: 1 }}>
+              <Text
+                style={[
+                  styles.providerBtnTitle,
+                  activeCloudProvider === 'google_photos' &&
+                    styles.providerBtnTitleActive,
+                ]}
+                numberOfLines={1}
+              >
+                Google Photos
+              </Text>
+              <Text
+                style={[
+                  styles.providerBtnSub,
+                  activeCloudProvider === 'google_photos' &&
+                    styles.providerBtnSubActive,
+                ]}
+                numberOfLines={1}
+              >
+                Online Albums
+              </Text>
+            </View>
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              triggerLightHaptic();
+              setActiveCloudProvider((prev) =>
+                prev === 'apple_photos' ? null : 'apple_photos'
+              );
+              setCloudUrlInput('');
+            }}
+            style={({ pressed }) => [
+              styles.providerBtn,
+              activeCloudProvider === 'apple_photos' && styles.providerBtnActive,
+              { opacity: pressed ? 0.85 : 1 },
+            ]}
+          >
+            <Ionicons
+              name="logo-apple"
+              size={18}
+              color={
+                activeCloudProvider === 'apple_photos' ? COLORS.white : COLORS.ink
+              }
+            />
+            <View style={{ flex: 1 }}>
+              <Text
+                style={[
+                  styles.providerBtnTitle,
+                  activeCloudProvider === 'apple_photos' &&
+                    styles.providerBtnTitleActive,
+                ]}
+                numberOfLines={1}
+              >
+                Apple Photos
+              </Text>
+              <Text
+                style={[
+                  styles.providerBtnSub,
+                  activeCloudProvider === 'apple_photos' &&
+                    styles.providerBtnSubActive,
+                ]}
+                numberOfLines={1}
+              >
+                Online Albums
+              </Text>
+            </View>
+          </Pressable>
+        </View>
+
+        {/* Expandable Online Album Connector Panel */}
+        {activeCloudProvider && (
+          <View style={styles.cloudPanel}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.cloudPanelTitle}>
+                {activeCloudProvider === 'google_photos'
+                  ? 'Add Google Photos Online Album'
+                  : 'Add Apple Photos Online Album'}
+              </Text>
+              <Pressable
+                onPress={() =>
+                  Linking.openURL(
+                    activeCloudProvider === 'google_photos'
+                      ? 'https://photos.google.com/albums'
+                      : 'https://www.icloud.com/photos'
+                  ).catch(() => {})
+                }
+              >
+                <Text style={styles.inlineLink}>
+                  Open {activeCloudProvider === 'google_photos' ? 'Google Photos' : 'iCloud'} ↗
+                </Text>
+              </Pressable>
+            </View>
+
+            <Text style={styles.cloudPanelHelp}>
+              {activeCloudProvider === 'google_photos'
+                ? 'In Google Photos, open an album → tap Share → Create link, then paste it below to scan the entire album for her face.'
                 : Platform.OS === 'ios'
-                  ? 'Opens Apple Photos Albums or scans your library directly'
-                  : 'Browse albums or test with preview local albums'}
+                  ? 'Use "Load Apple Photos Library" below for your own iCloud albums, or paste an iCloud Shared Album link (Public Website enabled):'
+                  : 'In Apple Photos (or iCloud.com), turn on "Public Website" for a Shared Album → copy its iCloud link, then paste below:'}
             </Text>
+
+            {activeCloudProvider === 'apple_photos' && Platform.OS === 'ios' && (
+              <Pressable
+                onPress={() => {
+                  setActiveCloudProvider(null);
+                  loadAlbums(true);
+                }}
+                style={styles.iosLibraryBtn}
+              >
+                <Ionicons name="albums-outline" size={15} color={COLORS.primary} />
+                <Text style={styles.iosLibraryBtnText}>
+                  Load My Apple Photos / iCloud Albums Directly
+                </Text>
+              </Pressable>
+            )}
+
+            <View style={styles.linkInputRow}>
+              <TextInput
+                value={cloudUrlInput}
+                onChangeText={setCloudUrlInput}
+                placeholder={
+                  activeCloudProvider === 'google_photos'
+                    ? 'https://photos.app.goo.gl/...'
+                    : 'https://www.icloud.com/sharedalbum/#...'
+                }
+                placeholderTextColor={COLORS.inkTertiary}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                style={styles.linkInput}
+              />
+              <Pressable
+                onPress={handlePasteCloudLink}
+                style={styles.pasteBtn}
+              >
+                <Text style={styles.pasteBtnText}>Paste</Text>
+              </Pressable>
+            </View>
+
+            <Pressable
+              onPress={handleConnectCloudAlbum}
+              disabled={connectingAlbum || !cloudUrlInput.trim()}
+              style={({ pressed }) => [
+                styles.connectBtn,
+                {
+                  opacity:
+                    connectingAlbum || !cloudUrlInput.trim()
+                      ? 0.5
+                      : pressed
+                        ? 0.85
+                        : 1,
+                },
+              ]}
+            >
+              {connectingAlbum ? (
+                <ActivityIndicator size="small" color={COLORS.white} />
+              ) : (
+                <Ionicons name="cloud-done-outline" size={16} color={COLORS.white} />
+              )}
+              <Text style={styles.connectBtnText}>
+                {connectingAlbum ? 'Loading Online Album...' : 'Connect Online Album'}
+              </Text>
+            </Pressable>
           </View>
-        </View>
+        )}
 
-        {/* Primary Cloud / System Photos App Picker */}
-        <Pressable
-          onPress={handleBrowsePhotosApp}
-          disabled={scanning}
-          style={({ pressed }) => [
-            styles.cloudPickerBtn,
-            { opacity: scanning ? 0.65 : pressed ? 0.86 : 1 },
-          ]}
-        >
-          {scanning ? (
-            <ActivityIndicator size="small" color={COLORS.white} />
-          ) : (
-            <Ionicons name="albums" size={18} color={COLORS.white} />
-          )}
-          <Text style={styles.cloudPickerBtnText}>
-            {scanning
-              ? 'Analyzing Photos On-Device...'
-              : `Browse ${cloudPhotosAppLabel} Albums`}
-          </Text>
-        </Pressable>
-
-        {/* Face Filter Toggle + Sensitivity */}
-        <View style={styles.filterToggleRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.filterToggleTitle}>
-              Filter picked photos by {wifeName}’s face
+        {/* Saved Online Albums Ready to Scan */}
+        {cloudAlbums.length > 0 && (
+          <View style={styles.savedCloudList}>
+            <Text style={styles.sectionLabel}>
+              CONNECTED ONLINE ALBUMS ({cloudAlbums.length})
             </Text>
-            <Text style={styles.filterToggleSub}>
-              Turn off if you already picked from a dedicated album of her
-            </Text>
+            {cloudAlbums.map((album) => (
+              <View key={album.id} style={styles.cloudAlbumCard}>
+                <View style={styles.cloudAlbumTop}>
+                  <Ionicons
+                    name={
+                      album.provider === 'google_photos'
+                        ? 'logo-google'
+                        : 'logo-apple'
+                    }
+                    size={16}
+                    color={
+                      album.provider === 'google_photos' ? '#2E6BD9' : COLORS.ink
+                    }
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.cloudAlbumTitle} numberOfLines={1}>
+                      {album.title}
+                    </Text>
+                    <Text style={styles.cloudAlbumMeta}>
+                      {album.provider === 'google_photos'
+                        ? 'Google Photos'
+                        : 'Apple Photos'}{' '}
+                      · {album.photoCount} photos
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => handleScanCloudAlbum(album)}
+                    disabled={scanning}
+                    style={({ pressed }) => [
+                      styles.scanCloudPill,
+                      { opacity: scanning ? 0.55 : pressed ? 0.85 : 1 },
+                    ]}
+                  >
+                    <Ionicons name="scan-outline" size={13} color={COLORS.white} />
+                    <Text style={styles.scanCloudPillText}>Scan</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => deleteCloudAlbum(album.id)}
+                    hitSlop={8}
+                    accessibilityLabel={`Remove ${album.title}`}
+                  >
+                    <Ionicons
+                      name="trash-outline"
+                      size={16}
+                      color={COLORS.inkTertiary}
+                    />
+                  </Pressable>
+                </View>
+              </View>
+            ))}
           </View>
-          <Switch
-            value={filterPickedByFace}
-            onValueChange={setFilterPickedByFace}
-            trackColor={{ false: COLORS.borderStrong, true: COLORS.primary }}
-            thumbColor={COLORS.white}
-          />
-        </View>
+        )}
 
+        {/* Face Match Sensitivity */}
         <View style={styles.sensitivityRow}>
           <Text style={styles.sectionLabel}>FACE MATCHING</Text>
           <View style={styles.sensitivityPills}>
@@ -510,7 +816,7 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
               <Text style={styles.progressTitle}>
                 {scanProgress.phase === 'analyzing'
                   ? `Analyzing scene in "${scanProgress.currentAlbum}"...`
-                  : `Checking "${scanProgress.currentAlbum}" (${scanProgress.scanned}/${scanProgress.total})`}
+                  : `Scanning "${scanProgress.currentAlbum}" (${scanProgress.scanned}/${scanProgress.total})`}
               </Text>
               <Pressable onPress={() => { cancelRef.current = true; }}>
                 <Text style={styles.cancelLink}>Stop</Text>
@@ -540,7 +846,9 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
 
         {/* Local Device Folders Scanner */}
         <View style={styles.rowBetween}>
-          <Text style={styles.sectionLabel}>LOCAL DEVICE FOLDERS</Text>
+          <Text style={styles.sectionLabel}>
+            {Platform.OS === 'ios' ? 'APPLE PHOTOS LIBRARY' : 'LOCAL DEVICE ALBUMS'}
+          </Text>
           <View style={styles.inlineActions}>
             {limitedAccess && (
               <Pressable
@@ -619,23 +927,39 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
               })}
             </ScrollView>
 
-            <Pressable
-              onPress={handleScanSelectedAlbum}
-              disabled={scanning}
-              style={({ pressed }) => [
-                styles.scanLocalBtn,
-                { opacity: scanning ? 0.65 : pressed ? 0.85 : 1 },
-              ]}
-            >
-              {scanning ? (
-                <ActivityIndicator size="small" color={COLORS.ink} />
-              ) : (
-                <Ionicons name="scan-outline" size={16} color={COLORS.ink} />
-              )}
-              <Text style={styles.scanLocalText}>
-                {scanning ? 'Scanning...' : 'Scan Selected Local Album'}
-              </Text>
-            </Pressable>
+            <View style={styles.localBtnRow}>
+              <Pressable
+                onPress={handleScanSelectedLocalAlbum}
+                disabled={scanning}
+                style={({ pressed }) => [
+                  styles.scanLocalBtn,
+                  { flex: 1.3, opacity: scanning ? 0.65 : pressed ? 0.85 : 1 },
+                ]}
+              >
+                {scanning ? (
+                  <ActivityIndicator size="small" color={COLORS.ink} />
+                ) : (
+                  <Ionicons name="scan-outline" size={15} color={COLORS.ink} />
+                )}
+                <Text style={styles.scanLocalText} numberOfLines={1}>
+                  {scanning ? 'Scanning...' : 'Scan Local Album'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={handlePickIndividualPhotos}
+                disabled={scanning}
+                style={({ pressed }) => [
+                  styles.scanLocalBtn,
+                  { flex: 1, opacity: scanning ? 0.65 : pressed ? 0.85 : 1 },
+                ]}
+              >
+                <Ionicons name="images-outline" size={15} color={COLORS.primary} />
+                <Text style={styles.scanLocalText} numberOfLines={1}>
+                  Pick Photos
+                </Text>
+              </Pressable>
+            </View>
           </>
         )}
       </View>
@@ -653,9 +977,9 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
             <Ionicons name="images-outline" size={30} color={COLORS.primary} />
             <Text style={styles.emptyTitle}>No scanned photo memories yet</Text>
             <Text style={styles.emptySubtitle}>
-              Tap “Browse {cloudPhotosAppLabel} Albums” or load a local device
-              folder above. Dearly identifies {wifeName} and analyzes what’s in
-              each shot—all privately on your phone.
+              Tap Google Photos or Apple Photos above to connect an online album,
+              or scan a local device folder. Dearly matches {wifeName}’s face and
+              analyzes what’s in each shot—privately on your device.
             </Text>
           </View>
         ) : (
@@ -790,7 +1114,7 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
       <View style={styles.privacyFoot}>
         <Ionicons name="shield-checkmark-outline" size={13} color={COLORS.inkTertiary} />
         <Text style={styles.privacyText}>
-          100% on-device Vision &amp; Gemini Nano — no photos ever leave your phone
+          Face matching &amp; Gemini Nano scene AI run 100% on-device
         </Text>
       </View>
     </ScrollView>
@@ -955,35 +1279,156 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.ink,
   },
-  cloudPickerBtn: {
+  providerRow: {
+    flexDirection: 'row',
+    gap: 9,
+  },
+  providerBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: RADIUS.md,
+    backgroundColor: '#FCF9F5',
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+  },
+  providerBtnActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  providerBtnTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  providerBtnTitleActive: {
+    color: COLORS.white,
+  },
+  providerBtnSub: {
+    fontSize: 11,
+    color: COLORS.inkSecondary,
+  },
+  providerBtnSubActive: {
+    color: '#FBE6EA',
+  },
+  cloudPanel: {
+    backgroundColor: '#FCF9F5',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    padding: 13,
+    gap: 10,
+  },
+  cloudPanelTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  cloudPanelHelp: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: COLORS.inkSecondary,
+  },
+  iosLibraryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.primarySoft,
+  },
+  iosLibraryBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+  linkInputRow: {
+    flexDirection: 'row',
+    gap: 7,
+    alignItems: 'center',
+  },
+  linkInput: {
+    flex: 1,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    fontSize: 13,
+    color: COLORS.ink,
+  },
+  pasteBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceMuted,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+  },
+  pasteBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  connectBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
     backgroundColor: COLORS.primary,
-    paddingVertical: 13,
-    paddingHorizontal: 16,
+    paddingVertical: 11,
     borderRadius: RADIUS.md,
   },
-  cloudPickerBtnText: {
-    fontSize: 14,
+  connectBtnText: {
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.white,
   },
-  filterToggleRow: {
+  savedCloudList: {
+    gap: 8,
+  },
+  cloudAlbumCard: {
+    backgroundColor: '#FCF9F5',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  cloudAlbumTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 9,
   },
-  filterToggleTitle: {
+  cloudAlbumTitle: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
     color: COLORS.ink,
   },
-  filterToggleSub: {
+  cloudAlbumMeta: {
     fontSize: 11,
     color: COLORS.inkSecondary,
     marginTop: 1,
+  },
+  scanCloudPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+  },
+  scanCloudPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.white,
   },
   divider: {
     height: 1,
@@ -1125,20 +1570,24 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.inkSecondary,
   },
+  localBtnRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
   scanLocalBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
+    gap: 6,
     backgroundColor: COLORS.surfaceMuted,
     paddingVertical: 11,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.borderStrong,
   },
   scanLocalText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.ink,
   },

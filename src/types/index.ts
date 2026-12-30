@@ -57,6 +57,18 @@ export interface LocalPhotoAlbum {
   isDemo?: boolean;
 }
 
+export type CloudPhotoProvider = 'google_photos' | 'apple_photos';
+
+export interface ConnectedCloudAlbum {
+  id: string;
+  provider: CloudPhotoProvider;
+  title: string;
+  shareUrl: string;
+  photoCount: number;
+  addedAt: string;
+  lastScannedAt?: string;
+}
+
 export interface ScannedPhotoMemory {
   id: string;
   assetId: string;

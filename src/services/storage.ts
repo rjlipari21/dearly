@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {
+  ConnectedCloudAlbum,
   HistoryEntry,
   ReminderSettings,
   ScannedPhotoMemory,
@@ -13,6 +14,7 @@ const KEYS = {
   HISTORY: '@dearly/history_v1',
   REMINDERS: '@dearly/reminders_v1',
   PHOTO_MEMORIES: '@dearly/photo_memories_v1',
+  CLOUD_ALBUMS: '@dearly/cloud_albums_v1',
 };
 
 export const DEFAULT_PROFILE: WifeProfile = {
@@ -77,6 +79,7 @@ export interface PersistedAppState {
   history: HistoryEntry[];
   reminders: ReminderSettings;
   photoMemories: ScannedPhotoMemory[];
+  cloudAlbums: ConnectedCloudAlbum[];
 }
 
 async function readJson<T>(key: string, fallback: T): Promise<T> {
@@ -90,14 +93,16 @@ async function readJson<T>(key: string, fallback: T): Promise<T> {
 }
 
 export async function loadAppState(): Promise<PersistedAppState> {
-  const [profile, vault, history, reminders, photoMemories] = await Promise.all([
-    readJson<WifeProfile>(KEYS.PROFILE, DEFAULT_PROFILE),
-    readJson<VaultItem[]>(KEYS.VAULT, DEFAULT_VAULT),
-    readJson<HistoryEntry[]>(KEYS.HISTORY, []),
-    readJson<ReminderSettings>(KEYS.REMINDERS, DEFAULT_REMINDERS),
-    readJson<ScannedPhotoMemory[]>(KEYS.PHOTO_MEMORIES, []),
-  ]);
-  return { profile, vault, history, reminders, photoMemories };
+  const [profile, vault, history, reminders, photoMemories, cloudAlbums] =
+    await Promise.all([
+      readJson<WifeProfile>(KEYS.PROFILE, DEFAULT_PROFILE),
+      readJson<VaultItem[]>(KEYS.VAULT, DEFAULT_VAULT),
+      readJson<HistoryEntry[]>(KEYS.HISTORY, []),
+      readJson<ReminderSettings>(KEYS.REMINDERS, DEFAULT_REMINDERS),
+      readJson<ScannedPhotoMemory[]>(KEYS.PHOTO_MEMORIES, []),
+      readJson<ConnectedCloudAlbum[]>(KEYS.CLOUD_ALBUMS, []),
+    ]);
+  return { profile, vault, history, reminders, photoMemories, cloudAlbums };
 }
 
 export async function saveProfile(profile: WifeProfile): Promise<void> {
@@ -120,4 +125,10 @@ export async function savePhotoMemories(
   photoMemories: ScannedPhotoMemory[]
 ): Promise<void> {
   await AsyncStorage.setItem(KEYS.PHOTO_MEMORIES, JSON.stringify(photoMemories));
+}
+
+export async function saveCloudAlbums(
+  cloudAlbums: ConnectedCloudAlbum[]
+): Promise<void> {
+  await AsyncStorage.setItem(KEYS.CLOUD_ALBUMS, JSON.stringify(cloudAlbums));
 }

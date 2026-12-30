@@ -21,6 +21,7 @@ import {
   DEFAULT_REMINDERS,
   DEFAULT_VAULT,
   loadAppState,
+  saveCloudAlbums,
   saveHistory,
   savePhotoMemories,
   saveProfile,
@@ -28,6 +29,7 @@ import {
   saveVault,
 } from '../services/storage';
 import type {
+  ConnectedCloudAlbum,
   GeneratedDraft,
   GenerationRequest,
   HistoryEntry,
@@ -43,6 +45,7 @@ interface AppContextValue {
   profile: WifeProfile;
   vault: VaultItem[];
   photoMemories: ScannedPhotoMemory[];
+  cloudAlbums: ConnectedCloudAlbum[];
   selectedPhotoMemoryId: string | null;
   history: HistoryEntry[];
   reminders: ReminderSettings;
@@ -53,6 +56,9 @@ interface AppContextValue {
   updateProfile: (patch: Partial<WifeProfile>) => void;
   addVaultItem: (category: VaultCategory, text: string) => void;
   deleteVaultItem: (id: string) => void;
+  addCloudAlbum: (album: ConnectedCloudAlbum) => void;
+  updateCloudAlbumMeta: (id: string, patch: Partial<ConnectedCloudAlbum>) => void;
+  deleteCloudAlbum: (id: string) => void;
   addScannedPhotoMemories: (items: ScannedPhotoMemory[]) => void;
   updatePhotoMemorySummary: (id: string, sceneSummary: string) => void;
   deletePhotoMemory: (id: string) => void;
@@ -91,6 +97,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<WifeProfile>(DEFAULT_PROFILE);
   const [vault, setVault] = useState<VaultItem[]>(DEFAULT_VAULT);
   const [photoMemories, setPhotoMemories] = useState<ScannedPhotoMemory[]>([]);
+  const [cloudAlbums, setCloudAlbums] = useState<ConnectedCloudAlbum[]>([]);
   const [selectedPhotoMemoryId, setSelectedPhotoMemoryId] = useState<string | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [reminders, setReminders] = useState<ReminderSettings>(DEFAULT_REMINDERS);
@@ -117,6 +124,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setProfile(persisted.profile);
       setVault(persisted.vault);
       setPhotoMemories(persisted.photoMemories);
+      setCloudAlbums(persisted.cloudAlbums);
       setHistory(persisted.history);
       setReminders(persisted.reminders);
       setAiStatus(status);
@@ -169,6 +177,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setVault((prev) => {
       const next = prev.filter((item) => item.id !== id);
       saveVault(next).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const addCloudAlbum = useCallback((album: ConnectedCloudAlbum) => {
+    setCloudAlbums((prev) => {
+      const filtered = prev.filter((a) => a.shareUrl !== album.shareUrl);
+      const next = [album, ...filtered];
+      saveCloudAlbums(next).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const updateCloudAlbumMeta = useCallback(
+    (id: string, patch: Partial<ConnectedCloudAlbum>) => {
+      setCloudAlbums((prev) => {
+        const next = prev.map((a) => (a.id === id ? { ...a, ...patch } : a));
+        saveCloudAlbums(next).catch(() => {});
+        return next;
+      });
+    },
+    []
+  );
+
+  const deleteCloudAlbum = useCallback((id: string) => {
+    setCloudAlbums((prev) => {
+      const next = prev.filter((a) => a.id !== id);
+      saveCloudAlbums(next).catch(() => {});
       return next;
     });
   }, []);
@@ -374,6 +410,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       profile,
       vault,
       photoMemories,
+      cloudAlbums,
       selectedPhotoMemoryId,
       history,
       reminders,
@@ -384,6 +421,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updateProfile,
       addVaultItem,
       deleteVaultItem,
+      addCloudAlbum,
+      updateCloudAlbumMeta,
+      deleteCloudAlbum,
       addScannedPhotoMemories,
       updatePhotoMemorySummary,
       deletePhotoMemory,
@@ -406,6 +446,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       profile,
       vault,
       photoMemories,
+      cloudAlbums,
       selectedPhotoMemoryId,
       history,
       reminders,
@@ -416,6 +457,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updateProfile,
       addVaultItem,
       deleteVaultItem,
+      addCloudAlbum,
+      updateCloudAlbumMeta,
+      deleteCloudAlbum,
       addScannedPhotoMemories,
       updatePhotoMemorySummary,
       deletePhotoMemory,

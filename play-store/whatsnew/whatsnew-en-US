@@ -1,1 +1,1 @@
-v1.1.2 — Fixed Load Device Photo Albums on Expo SDK 58 (using expo-media-library/legacy) and added direct Google Photos (Android) & Apple Photos (iOS) album browsing via the native Photos picker with persistent on-device thumbnails.
+v1.2.0 — Added dedicated Google Photos Online Albums and Apple Photos Online Albums buttons! Connect entire online shared albums (or Apple Photos / local device albums) so Dearly scans every photo in the album on-device for your wife's face and analyzes matched scenes for unique texts.

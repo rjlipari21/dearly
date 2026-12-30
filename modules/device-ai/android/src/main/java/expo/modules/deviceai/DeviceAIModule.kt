@@ -546,12 +546,21 @@ class DeviceAIModule : Module() {
   private fun loadScaledBitmap(context: Context, uriString: String, maxDim: Int): Bitmap? {
     val uri = Uri.parse(uriString)
     val openStream: () -> InputStream? = {
-      if (uri.scheme == "content" || uri.scheme == "android.resource") {
-        context.contentResolver.openInputStream(uri)
-      } else {
-        val path = if (uri.scheme == "file") (uri.path ?: uriString) else uriString
-        val file = File(path)
-        if (file.exists()) file.inputStream() else null
+      when (uri.scheme?.lowercase()) {
+        "content", "android.resource" -> context.contentResolver.openInputStream(uri)
+        "http", "https" -> {
+          val conn = java.net.URL(uriString).openConnection() as java.net.HttpURLConnection
+          conn.connectTimeout = 15000
+          conn.readTimeout = 20000
+          conn.instanceFollowRedirects = true
+          conn.setRequestProperty("User-Agent", "DearlyApp/1.2 (Android)")
+          conn.inputStream
+        }
+        else -> {
+          val path = if (uri.scheme == "file") (uri.path ?: uriString) else uriString
+          val file = File(path)
+          if (file.exists()) file.inputStream() else null
+        }
       }
     }
 

@@ -241,7 +241,8 @@ public class DeviceAIModule: Module {
 
   private func loadCGImage(from uriString: String) -> CGImage? {
     let url: URL
-    if let parsed = URL(string: uriString), parsed.isFileURL {
+    if let parsed = URL(string: uriString),
+       parsed.isFileURL || parsed.scheme == "http" || parsed.scheme == "https" {
       url = parsed
     } else {
       url = URL(fileURLWithPath: uriString)

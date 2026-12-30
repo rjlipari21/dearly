@@ -295,3 +295,51 @@ describe('generator orchestrator', () => {
     expect(draft.text.toLowerCase()).toContain('iced coffee');
   });
 });
+
+describe('online photo album resolvers', () => {
+  it('parses Google Photos shared album title and unique photo URLs', async () => {
+    const { parseGooglePhotosAlbumHtml, validateOnlineAlbumUrl } = await import(
+      '../src/services/cloudAlbums'
+    );
+    expect(
+      validateOnlineAlbumUrl('google_photos', 'https://photos.app.goo.gl/AbCdEf123456').valid
+    ).toBe(true);
+    expect(
+      validateOnlineAlbumUrl('google_photos', 'https://example.com/nope').valid
+    ).toBe(false);
+
+    const sampleHtml = `
+      <html>
+        <head>
+          <meta property="og:title" content="Amalfi Coast 2026 - Google Photos" />
+        </head>
+        <body>
+          <script>
+            var a = "https://lh3.googleusercontent.com/pw/AP1GczM1234567890abcdefghijklmnopQRSTUVWX";
+            var b = "https://lh3.googleusercontent.com/pw/AP1GczM1234567890abcdefghijklmnopQRSTUVWX";
+            var c = "https://lh3.googleusercontent.com/pw/AP1GczN9876543210zyxwvutsrqponmlKJIHGFED";
+          </script>
+        </body>
+      </html>
+    `;
+    const parsed = parseGooglePhotosAlbumHtml(sampleHtml);
+    expect(parsed.title).toBe('Amalfi Coast 2026');
+    expect(parsed.photos).toHaveLength(2);
+    expect(parsed.photos[0].url).toContain('=w1024-h1024');
+  });
+
+  it('extracts Apple iCloud Shared Album tokens and validates links', async () => {
+    const { extractAppleSharedAlbumToken, validateOnlineAlbumUrl } = await import(
+      '../src/services/cloudAlbums'
+    );
+    expect(
+      extractAppleSharedAlbumToken('https://www.icloud.com/sharedalbum/#B0zGqkRUiG98765')
+    ).toBe('B0zGqkRUiG98765');
+    expect(
+      validateOnlineAlbumUrl('apple_photos', 'https://www.icloud.com/sharedalbum/#B0zGqkRUiG98765').valid
+    ).toBe(true);
+    expect(
+      validateOnlineAlbumUrl('apple_photos', 'https://photos.app.goo.gl/wrong').valid
+    ).toBe(false);
+  });
+});
