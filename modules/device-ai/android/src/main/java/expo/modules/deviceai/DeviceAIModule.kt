@@ -292,6 +292,16 @@ class DeviceAIModule : Module() {
             ?: throw IllegalStateException("Android context is unavailable.")
           val bitmap = loadScaledBitmap(ctx, imageUri, 768)
             ?: throw IllegalArgumentException("Could not decode the selected profile photo.")
+
+          // Persist outside temporary cache so Android never purges the reference photo
+          val persistedFile = File(ctx.filesDir, "spouse_profile_${System.currentTimeMillis()}.jpg")
+          ctx.filesDir.listFiles { f -> f.name.startsWith("spouse_profile_") && f.name.endsWith(".jpg") }
+            ?.forEach { old -> if (old.absolutePath != persistedFile.absolutePath) old.delete() }
+          persistedFile.outputStream().use { out ->
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)
+          }
+          val persistedUri = Uri.fromFile(persistedFile).toString()
+
           val faces = faceDetector.process(InputImage.fromBitmap(bitmap, 0)).await()
 
           if (faces.isEmpty()) {
@@ -301,7 +311,8 @@ class DeviceAIModule : Module() {
                 "hasFace" to false,
                 "faceCount" to 0,
                 "qualityNote" to "No clear face detected. Choose a well-lit front-facing photo of her.",
-                "engine" to "android-mlkit-face"
+                "engine" to "android-mlkit-face",
+                "persistedUri" to persistedUri
               )
             )
             return@launch
@@ -310,6 +321,7 @@ class DeviceAIModule : Module() {
           val primary = selectPrimaryFace(faces)
           val sig = buildFaceSignature(bitmap, primary)
           referenceFaceCache[imageUri] = sig
+          referenceFaceCache[persistedUri] = sig
           bitmap.recycle()
 
           val note = if (faces.size == 1) {
@@ -323,7 +335,8 @@ class DeviceAIModule : Module() {
               "hasFace" to true,
               "faceCount" to faces.size,
               "qualityNote" to note,
-              "engine" to "android-mlkit-face"
+              "engine" to "android-mlkit-face",
+              "persistedUri" to persistedUri
             )
           )
         } catch (e: Exception) {
@@ -521,14 +534,15 @@ class DeviceAIModule : Module() {
       if (uri.scheme == "content" || uri.scheme == "android.resource") {
         context.contentResolver.openInputStream(uri)
       } else {
-        val path = uri.path ?: uriString
+        val path = if (uri.scheme == "file") (uri.path ?: uriString) else uriString
         val file = File(path)
         if (file.exists()) file.inputStream() else null
       }
     }
 
     val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    openStream()?.use { BitmapFactory.decodeStream(it, null, boundsOpts) } ?: return null
+    val boundsStream = openStream() ?: return null
+    boundsStream.use { BitmapFactory.decodeStream(it, null, boundsOpts) }
     val srcW = boundsOpts.outWidth
     val srcH = boundsOpts.outHeight
     if (srcW <= 0 || srcH <= 0) return null
@@ -542,7 +556,8 @@ class DeviceAIModule : Module() {
       inSampleSize = sampleSize
       inPreferredConfig = Bitmap.Config.ARGB_8888
     }
-    val decoded = openStream()?.use { BitmapFactory.decodeStream(it, null, decodeOpts) } ?: return null
+    val decodeStream = openStream() ?: return null
+    val decoded = decodeStream.use { BitmapFactory.decodeStream(it, null, decodeOpts) } ?: return null
 
     val scale = maxDim.toFloat() / max(decoded.width, decoded.height).toFloat()
     return if (scale < 1f) {

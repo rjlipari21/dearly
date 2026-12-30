@@ -119,11 +119,56 @@ function formatContextHint(albumTitle: string, creationTime?: number): string {
   return parts.join(', ');
 }
 
+export async function finalizeProfilePhoto(
+  uri: string
+): Promise<PickProfilePhotoResult> {
+  try {
+    const check = await verifySpouseProfilePhoto(uri);
+    return { cancelled: false, uri: check.persistedUri ?? uri, check };
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : 'Unable to run on-device face check.';
+    return {
+      cancelled: false,
+      uri,
+      check: {
+        hasFace: false,
+        faceCount: 0,
+        qualityNote: `Photo saved, but on-device face check returned: ${message}`,
+        engine: 'error-fallback',
+      },
+    };
+  }
+}
+
+export async function recoverPendingProfilePhoto(): Promise<PickProfilePhotoResult | null> {
+  if (Platform.OS !== 'android') return null;
+  try {
+    const pending = await ImagePicker.getPendingResultAsync();
+    if (!Array.isArray(pending) || pending.length === 0) return null;
+    const latest = pending[pending.length - 1];
+    if ('canceled' in latest && !latest.canceled && latest.assets?.[0]?.uri) {
+      return finalizeProfilePhoto(latest.assets[0].uri);
+    }
+  } catch {
+    // Ignore recovery errors
+  }
+  return null;
+}
+
 export async function pickSpouseProfilePhoto(): Promise<PickProfilePhotoResult> {
   if (Platform.OS !== 'web') {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      return { cancelled: true };
+      return {
+        cancelled: true,
+        check: {
+          hasFace: false,
+          faceCount: 0,
+          qualityNote: 'Photo library permission is needed to choose a profile photo.',
+          engine: 'permission',
+        },
+      };
     }
   }
 
@@ -138,9 +183,7 @@ export async function pickSpouseProfilePhoto(): Promise<PickProfilePhotoResult> 
     return { cancelled: true };
   }
 
-  const uri = picked.assets[0].uri;
-  const check = await verifySpouseProfilePhoto(uri);
-  return { cancelled: false, uri, check };
+  return finalizeProfilePhoto(picked.assets[0].uri);
 }
 
 export async function ensurePhotoAlbumPermission(): Promise<AlbumPermissionResult> {

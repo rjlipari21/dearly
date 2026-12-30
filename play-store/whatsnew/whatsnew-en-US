@@ -1,1 +1,1 @@
-v1.1.0 — New On-Device Photo Memories! Choose a profile photo of your wife, scan local photo albums privately on your phone to identify photos with her, and let on-device AI (Gemini Nano Multimodal & ML Kit Vision) analyze what's in each photo to craft genuinely unique text messages.
+v1.1.1 — Fixed an Android bitmap decoding bug where cropped spouse reference photos would not load after tapping Done, added Android picker recovery and verifying feedback, and trimmed unused audio permissions.

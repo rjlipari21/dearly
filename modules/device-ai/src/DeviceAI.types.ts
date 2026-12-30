@@ -52,6 +52,7 @@ export interface ProfileFaceCheckResult {
   faceCount: number;
   qualityNote: string;
   engine: string;
+  persistedUri?: string;
 }
 
 export interface FaceMatchResult {

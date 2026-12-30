@@ -17,6 +17,7 @@ import {
   listLocalPhotoAlbums,
   pickAndAnalyzePhotosForSpouse,
   pickSpouseProfilePhoto,
+  recoverPendingProfilePhoto,
   scanAlbumForSpousePhotos,
 } from '../services/photoScanner';
 import { COLORS, FONTS, RADIUS, SHADOW } from '../theme/tokens';
@@ -57,6 +58,7 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
   const [albums, setAlbums] = useState<LocalPhotoAlbum[]>([]);
   const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null);
   const [loadingAlbums, setLoadingAlbums] = useState(false);
+  const [pickingPhoto, setPickingPhoto] = useState(false);
   const [threshold, setThreshold] = useState(62);
   const [scanning, setScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState<PhotoScanProgress | null>(null);
@@ -87,16 +89,17 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
     }
   };
 
-  useEffect(() => {
-    if (Platform.OS === 'web') {
-      loadAlbums();
+  const applyProfilePhotoResult = async (res: {
+    cancelled: boolean;
+    uri?: string;
+    check?: { hasFace: boolean; qualityNote: string };
+  }) => {
+    if (res.cancelled || !res.uri) {
+      if (res.check?.qualityNote) {
+        setStatusBanner(res.check.qualityNote);
+      }
+      return;
     }
-  }, []);
-
-  const handlePickProfilePhoto = async () => {
-    await triggerLightHaptic();
-    const res = await pickSpouseProfilePhoto();
-    if (res.cancelled || !res.uri) return;
 
     updateProfile({
       profilePhotoUri: res.uri,
@@ -106,13 +109,45 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
     setStatusBanner(
       res.check?.hasFace
         ? `Profile photo verified on-device: ${res.check.qualityNote}`
-        : res.check?.qualityNote ?? 'Could not detect a clear face in that photo.'
+        : res.check?.qualityNote ?? 'Photo loaded. Could not detect a clear face — try a well-lit front-facing close-up.'
     );
     if (res.check?.hasFace) {
       await triggerSuccessHaptic();
       if (albums.length === 0) {
         loadAlbums();
       }
+    }
+  };
+
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      loadAlbums();
+    } else if (Platform.OS === 'android') {
+      recoverPendingProfilePhoto()
+        .then((recovered) => {
+          if (recovered) {
+            applyProfilePhotoResult(recovered);
+          }
+        })
+        .catch(() => {});
+    }
+  }, []);
+
+  const handlePickProfilePhoto = async () => {
+    if (pickingPhoto) return;
+    setPickingPhoto(true);
+    try {
+      await triggerLightHaptic();
+      const res = await pickSpouseProfilePhoto();
+      await applyProfilePhotoResult(res);
+    } catch (error) {
+      setStatusBanner(
+        error instanceof Error
+          ? `Could not load photo: ${error.message}`
+          : 'Could not load the selected photo. Please try again.'
+      );
+    } finally {
+      setPickingPhoto(false);
     }
   };
 
@@ -286,14 +321,23 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
             <View style={styles.profileBtnRow}>
               <Pressable
                 onPress={handlePickProfilePhoto}
+                disabled={pickingPhoto}
                 style={({ pressed }) => [
                   styles.smallPrimaryBtn,
-                  { opacity: pressed ? 0.85 : 1 },
+                  { opacity: pickingPhoto ? 0.65 : pressed ? 0.85 : 1 },
                 ]}
               >
-                <Ionicons name="image-outline" size={15} color={COLORS.white} />
+                {pickingPhoto ? (
+                  <ActivityIndicator size="small" color={COLORS.white} />
+                ) : (
+                  <Ionicons name="image-outline" size={15} color={COLORS.white} />
+                )}
                 <Text style={styles.smallPrimaryBtnText}>
-                  {profile.profilePhotoUri ? 'Change Photo' : 'Choose Photo'}
+                  {pickingPhoto
+                    ? 'Verifying...'
+                    : profile.profilePhotoUri
+                      ? 'Change Photo'
+                      : 'Choose Photo'}
                 </Text>
               </Pressable>
 
