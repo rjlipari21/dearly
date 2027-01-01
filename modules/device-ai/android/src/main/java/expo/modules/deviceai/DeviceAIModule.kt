@@ -1,11 +1,14 @@
 package expo.modules.deviceai
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Rect
 import android.net.Uri
+import android.provider.Telephony
+import androidx.core.content.FileProvider
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.Generation
@@ -534,6 +537,93 @@ class DeviceAIModule : Module() {
           )
         } catch (e: Exception) {
           promise.reject("E_PHOTO_ANALYZE", e.localizedMessage ?: "Failed to analyze photo.", e)
+        }
+      }
+    }
+
+    AsyncFunction("shareTextWithImage") { text: String, imageUri: String, channel: String, phoneNumber: String?, promise: Promise ->
+      moduleScope.launch {
+        try {
+          val ctx = appContext.reactContext
+            ?: throw IllegalStateException("Android context is unavailable.")
+          val bitmap = loadScaledBitmap(ctx, imageUri, 1440)
+            ?: throw IllegalArgumentException("Could not load referenced photo for sharing.")
+
+          val shareFile = File(ctx.cacheDir, "dearly_share_${System.currentTimeMillis()}.jpg")
+          ctx.cacheDir.listFiles { f -> f.name.startsWith("dearly_share_") && f.name.endsWith(".jpg") }
+            ?.forEach { old -> if (old.absolutePath != shareFile.absolutePath) old.delete() }
+
+          shareFile.outputStream().use { out ->
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+          }
+          bitmap.recycle()
+
+          val authority = "${ctx.packageName}.dearly.fileprovider"
+          val contentUri = FileProvider.getUriForFile(ctx, authority, shareFile)
+
+          val baseIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/jpeg"
+            putExtra(Intent.EXTRA_STREAM, contentUri)
+            putExtra(Intent.EXTRA_TEXT, text)
+            putExtra("sms_body", text)
+            if (!phoneNumber.isNullOrBlank()) {
+              putExtra("address", phoneNumber.trim())
+            }
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          }
+
+          val activity = appContext.currentActivity
+          val pm = ctx.packageManager
+
+          var launched = false
+          val targetPackage: String? = when (channel.lowercase()) {
+            "whatsapp" -> "com.whatsapp"
+            "sms" -> Telephony.Sms.getDefaultSmsPackage(ctx)
+            else -> null
+          }
+
+          if (!targetPackage.isNullOrBlank()) {
+            val targeted = Intent(baseIntent).apply { setPackage(targetPackage) }
+            if (targeted.resolveActivity(pm) != null) {
+              ctx.grantUriPermission(
+                targetPackage,
+                contentUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+              )
+              if (activity != null) {
+                targeted.removeFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                activity.startActivity(targeted)
+              } else {
+                ctx.startActivity(targeted)
+              }
+              launched = true
+            }
+          }
+
+          if (!launched) {
+            val chooser = Intent.createChooser(baseIntent, "Send photo & note").apply {
+              addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+              if (activity == null) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+              }
+            }
+            if (activity != null) {
+              activity.startActivity(chooser)
+            } else {
+              ctx.startActivity(chooser)
+            }
+          }
+
+          promise.resolve(
+            mapOf(
+              "opened" to true,
+              "channel" to channel,
+              "copiedTextFallback" to false
+            )
+          )
+        } catch (e: Exception) {
+          promise.reject("E_SHARE_IMAGE", e.localizedMessage ?: "Failed to attach photo to message.", e)
         }
       }
     }

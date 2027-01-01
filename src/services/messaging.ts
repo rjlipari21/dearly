@@ -1,6 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Linking, Platform, Share } from 'react-native';
+import { shareTextWithImage } from '../../modules/device-ai';
 
 function sanitizePhone(phoneNumber?: string): string {
   if (!phoneNumber) return '';
@@ -109,4 +110,59 @@ export async function shareTextMessage(text: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export async function sendMessageWithOptionalPhoto(params: {
+  text: string;
+  channel: 'sms' | 'whatsapp' | 'share';
+  phoneNumber?: string;
+  imageUri?: string;
+  includePhoto?: boolean;
+}): Promise<{
+  opened: boolean;
+  attachedPhoto: boolean;
+  fallbackCopied: boolean;
+}> {
+  const { text, channel, phoneNumber, imageUri, includePhoto } = params;
+  const hasRealPhoto = Boolean(
+    includePhoto && imageUri && !imageUri.startsWith('demo://')
+  );
+
+  if (hasRealPhoto && imageUri && Platform.OS !== 'web') {
+    // Copy text to clipboard too as a convenient backup in case an OEM SMS app strips EXTRA_TEXT
+    await copyTextMessage(text).catch(() => {});
+    try {
+      const res = await shareTextWithImage(
+        text,
+        imageUri,
+        channel,
+        sanitizePhone(phoneNumber) || undefined
+      );
+      if (res.opened) {
+        await triggerSuccessHaptic();
+        return { opened: true, attachedPhoto: true, fallbackCopied: false };
+      }
+    } catch {
+      // Fall back to standard text-only delivery if photo attachment fails
+    }
+  }
+
+  if (channel === 'sms') {
+    const res = await openSmsComposer(text, phoneNumber);
+    return {
+      opened: res.opened,
+      attachedPhoto: false,
+      fallbackCopied: res.fallbackCopied,
+    };
+  }
+  if (channel === 'whatsapp') {
+    const res = await openWhatsAppComposer(text, phoneNumber);
+    return {
+      opened: res.opened,
+      attachedPhoto: false,
+      fallbackCopied: res.fallbackCopied,
+    };
+  }
+  const shared = await shareTextMessage(text);
+  return { opened: shared, attachedPhoto: false, fallbackCopied: !shared };
 }

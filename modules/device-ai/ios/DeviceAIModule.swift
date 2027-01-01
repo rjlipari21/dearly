@@ -237,6 +237,39 @@ public class DeviceAIModule: Module {
         "engine": usedEngine
       ]
     }
+
+    AsyncFunction("shareTextWithImage") { (text: String, imageUri: String, channel: String, _: String?) async throws -> [String: Any] in
+      guard let cgImage = self.loadCGImage(from: imageUri) else {
+        throw NSError(
+          domain: "DeviceAI",
+          code: 2003,
+          userInfo: [NSLocalizedDescriptionKey: "Could not load referenced photo for sharing."]
+        )
+      }
+      let uiImage = UIImage(cgImage: cgImage)
+
+      await MainActor.run {
+        let controller = UIActivityViewController(
+          activityItems: [text, uiImage],
+          applicationActivities: nil
+        )
+        if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+           let root = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController {
+          var top = root
+          while let presented = top.presentedViewController {
+            top = presented
+          }
+          controller.popoverPresentationController?.sourceView = top.view
+          top.present(controller, animated: true)
+        }
+      }
+
+      return [
+        "opened": true,
+        "channel": channel,
+        "copiedTextFallback": false
+      ]
+    }
   }
 
   private func loadCGImage(from uriString: String) -> CGImage? {

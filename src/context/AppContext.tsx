@@ -71,6 +71,7 @@ interface AppContextValue {
   downloadNativeModel: () => Promise<string>;
   generateDraft: (request: GenerationRequest) => Promise<GeneratedDraft>;
   updateDraftText: (text: string) => void;
+  updateDraftPhoto: (uri?: string, summary?: string, memoryId?: string) => void;
   recordDraftUsage: (
     draft: GeneratedDraft,
     sentVia: 'sms' | 'whatsapp' | 'copy' | 'share',
@@ -305,6 +306,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCurrentDraft((prev) => (prev ? { ...prev, text } : prev));
   }, []);
 
+  const updateDraftPhoto = useCallback(
+    (uri?: string, summary?: string, memoryId?: string) => {
+      setCurrentDraft((prev) =>
+        prev
+          ? {
+              ...prev,
+              photoMemoryUri: uri,
+              photoMemorySummary: summary ?? prev.photoMemorySummary,
+              photoMemoryId: memoryId ?? prev.photoMemoryId,
+            }
+          : prev
+      );
+    },
+    []
+  );
+
   const recordDraftUsage = useCallback(
     (
       draft: GeneratedDraft,
@@ -436,6 +453,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       downloadNativeModel,
       generateDraft,
       updateDraftText,
+      updateDraftPhoto,
       recordDraftUsage,
       toggleHistoryFavorite,
       deleteHistoryItem,
@@ -472,6 +490,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       downloadNativeModel,
       generateDraft,
       updateDraftText,
+      updateDraftPhoto,
       recordDraftUsage,
       toggleHistoryFavorite,
       deleteHistoryItem,

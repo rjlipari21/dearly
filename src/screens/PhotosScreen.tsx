@@ -38,6 +38,7 @@ import type {
 
 interface PhotosScreenProps {
   onCraftFromPhoto: (memory: ScannedPhotoMemory) => void;
+  initialProvider?: CloudPhotoProvider | null;
 }
 
 const SENSITIVITY_OPTIONS = [
@@ -53,7 +54,10 @@ function formatPhotoDate(iso?: string): string {
   return d.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 }
 
-export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
+export function PhotosScreen({
+  onCraftFromPhoto,
+  initialProvider = null,
+}: PhotosScreenProps) {
   const {
     profile,
     photoMemories,
@@ -74,7 +78,7 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
   const [loadingAlbums, setLoadingAlbums] = useState(false);
   const [pickingPhoto, setPickingPhoto] = useState(false);
   const [activeCloudProvider, setActiveCloudProvider] =
-    useState<CloudPhotoProvider | null>(null);
+    useState<CloudPhotoProvider | null>(initialProvider);
   const [cloudUrlInput, setCloudUrlInput] = useState('');
   const [connectingAlbum, setConnectingAlbum] = useState(false);
   const [threshold, setThreshold] = useState(62);
@@ -84,6 +88,13 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
   const [editingMemoryId, setEditingMemoryId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
   const cancelRef = useRef(false);
+
+  useEffect(() => {
+    if (initialProvider) {
+      setActiveCloudProvider(initialProvider);
+      setCloudUrlInput('');
+    }
+  }, [initialProvider]);
 
   const wifeName = profile.wifeName.trim() || 'your wife';
 
@@ -532,8 +543,8 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
           </View>
         </View>
 
-        {/* Two Dedicated Provider Buttons */}
-        <View style={styles.providerRow}>
+        {/* Two Separate Full-Width Provider Buttons */}
+        <View style={styles.providerStack}>
           <Pressable
             onPress={() => {
               triggerLightHaptic();
@@ -548,15 +559,23 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
               { opacity: pressed ? 0.85 : 1 },
             ]}
           >
-            <Ionicons
-              name="logo-google"
-              size={17}
-              color={
-                activeCloudProvider === 'google_photos'
-                  ? COLORS.white
-                  : '#2E6BD9'
-              }
-            />
+            <View
+              style={[
+                styles.providerIconBadge,
+                activeCloudProvider === 'google_photos' &&
+                  styles.providerIconBadgeActive,
+              ]}
+            >
+              <Ionicons
+                name="logo-google"
+                size={18}
+                color={
+                  activeCloudProvider === 'google_photos'
+                    ? COLORS.white
+                    : '#2E6BD9'
+                }
+              />
+            </View>
             <View style={{ flex: 1 }}>
               <Text
                 style={[
@@ -564,9 +583,8 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
                   activeCloudProvider === 'google_photos' &&
                     styles.providerBtnTitleActive,
                 ]}
-                numberOfLines={1}
               >
-                Google Photos
+                Select Google Photos Album
               </Text>
               <Text
                 style={[
@@ -574,11 +592,23 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
                   activeCloudProvider === 'google_photos' &&
                     styles.providerBtnSubActive,
                 ]}
-                numberOfLines={1}
               >
-                Online Albums
+                Scan an entire Google Photos online album or browse picker
               </Text>
             </View>
+            <Ionicons
+              name={
+                activeCloudProvider === 'google_photos'
+                  ? 'chevron-up'
+                  : 'chevron-forward'
+              }
+              size={16}
+              color={
+                activeCloudProvider === 'google_photos'
+                  ? COLORS.white
+                  : COLORS.inkTertiary
+              }
+            />
           </Pressable>
 
           <Pressable
@@ -595,13 +625,23 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
               { opacity: pressed ? 0.85 : 1 },
             ]}
           >
-            <Ionicons
-              name="logo-apple"
-              size={18}
-              color={
-                activeCloudProvider === 'apple_photos' ? COLORS.white : COLORS.ink
-              }
-            />
+            <View
+              style={[
+                styles.providerIconBadge,
+                activeCloudProvider === 'apple_photos' &&
+                  styles.providerIconBadgeActive,
+              ]}
+            >
+              <Ionicons
+                name="logo-apple"
+                size={19}
+                color={
+                  activeCloudProvider === 'apple_photos'
+                    ? COLORS.white
+                    : COLORS.ink
+                }
+              />
+            </View>
             <View style={{ flex: 1 }}>
               <Text
                 style={[
@@ -609,9 +649,8 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
                   activeCloudProvider === 'apple_photos' &&
                     styles.providerBtnTitleActive,
                 ]}
-                numberOfLines={1}
               >
-                Apple Photos
+                Select Apple Photos Album
               </Text>
               <Text
                 style={[
@@ -619,11 +658,23 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
                   activeCloudProvider === 'apple_photos' &&
                     styles.providerBtnSubActive,
                 ]}
-                numberOfLines={1}
               >
-                Online Albums
+                Scan an iCloud Shared Album link or Apple Photos library
               </Text>
             </View>
+            <Ionicons
+              name={
+                activeCloudProvider === 'apple_photos'
+                  ? 'chevron-up'
+                  : 'chevron-forward'
+              }
+              size={16}
+              color={
+                activeCloudProvider === 'apple_photos'
+                  ? COLORS.white
+                  : COLORS.inkTertiary
+              }
+            />
           </Pressable>
         </View>
 
@@ -633,8 +684,8 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
             <View style={styles.rowBetween}>
               <Text style={styles.cloudPanelTitle}>
                 {activeCloudProvider === 'google_photos'
-                  ? 'Add Google Photos Online Album'
-                  : 'Add Apple Photos Online Album'}
+                  ? 'Google Photos Album'
+                  : 'Apple Photos Album'}
               </Text>
               <Pressable
                 onPress={() =>
@@ -653,9 +704,9 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
 
             <Text style={styles.cloudPanelHelp}>
               {activeCloudProvider === 'google_photos'
-                ? 'In Google Photos, open an album → tap Share → Create link, then paste it below to scan the entire album for her face.'
+                ? 'To scan an entire online Google Photos album automatically: open the album in Google Photos → tap Share → Create link, then paste it below.'
                 : Platform.OS === 'ios'
-                  ? 'Use "Load Apple Photos Library" below for your own iCloud albums, or paste an iCloud Shared Album link (Public Website enabled):'
+                  ? 'Tap below to load your Apple Photos / iCloud library directly, or paste an iCloud Shared Album link (Public Website enabled):'
                   : 'In Apple Photos (or iCloud.com), turn on "Public Website" for a Shared Album → copy its iCloud link, then paste below:'}
             </Text>
 
@@ -721,6 +772,22 @@ export function PhotosScreen({ onCraftFromPhoto }: PhotosScreenProps) {
                 {connectingAlbum ? 'Loading Online Album...' : 'Connect Online Album'}
               </Text>
             </Pressable>
+
+            {activeCloudProvider === 'google_photos' && (
+              <Pressable
+                onPress={handlePickIndividualPhotos}
+                disabled={scanning}
+                style={({ pressed }) => [
+                  styles.iosLibraryBtn,
+                  { opacity: scanning ? 0.55 : pressed ? 0.85 : 1 },
+                ]}
+              >
+                <Ionicons name="images-outline" size={15} color={COLORS.primary} />
+                <Text style={styles.iosLibraryBtnText}>
+                  Or Browse Google Photos App Picker
+                </Text>
+              </Pressable>
+            )}
           </View>
         )}
 
@@ -1279,17 +1346,15 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.ink,
   },
-  providerRow: {
-    flexDirection: 'row',
+  providerStack: {
     gap: 9,
   },
   providerBtn: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
+    gap: 11,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
     borderRadius: RADIUS.md,
     backgroundColor: '#FCF9F5',
     borderWidth: 1,
@@ -1299,8 +1364,22 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     borderColor: COLORS.primary,
   },
+  providerIconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  providerIconBadgeActive: {
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    borderColor: 'rgba(255,255,255,0.35)',
+  },
   providerBtnTitle: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     color: COLORS.ink,
   },
@@ -1309,7 +1388,9 @@ const styles = StyleSheet.create({
   },
   providerBtnSub: {
     fontSize: 11,
+    lineHeight: 15,
     color: COLORS.inkSecondary,
+    marginTop: 1,
   },
   providerBtnSubActive: {
     color: '#FBE6EA',

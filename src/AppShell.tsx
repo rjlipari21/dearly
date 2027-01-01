@@ -10,6 +10,7 @@ import { PhotosScreen } from './screens/PhotosScreen';
 import { RemindersScreen } from './screens/RemindersScreen';
 import { VaultScreen } from './screens/VaultScreen';
 import { COLORS, RADIUS, SHADOW } from './theme/tokens';
+import type { CloudPhotoProvider } from './types';
 
 type TabKey = 'compose' | 'photos' | 'vault' | 'history' | 'reminders';
 
@@ -53,6 +54,8 @@ const TABS: Array<{
 
 export function AppShell() {
   const [activeTab, setActiveTab] = useState<TabKey>('compose');
+  const [initialCloudProvider, setInitialCloudProvider] =
+    useState<CloudPhotoProvider | null>(null);
   const { history, photoMemories, selectPhotoMemoryForCompose } = useApp();
 
   return (
@@ -65,11 +68,15 @@ export function AppShell() {
             <ComposeScreen
               onOpenAIStatus={() => setActiveTab('reminders')}
               onOpenVault={() => setActiveTab('vault')}
-              onOpenPhotos={() => setActiveTab('photos')}
+              onOpenPhotos={(provider) => {
+                setInitialCloudProvider(provider ?? null);
+                setActiveTab('photos');
+              }}
             />
           )}
           {activeTab === 'photos' && (
             <PhotosScreen
+              initialProvider={initialCloudProvider}
               onCraftFromPhoto={(memory) => {
                 selectPhotoMemoryForCompose(memory.id);
                 setActiveTab('compose');
@@ -93,7 +100,10 @@ export function AppShell() {
             return (
               <Pressable
                 key={tab.key}
-                onPress={() => setActiveTab(tab.key)}
+                onPress={() => {
+                  setInitialCloudProvider(null);
+                  setActiveTab(tab.key);
+                }}
                 style={styles.tabItem}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}

@@ -70,3 +70,9 @@ export interface PhotoSceneAnalysis {
   engine: string;
   thumbnailUri?: string;
 }
+
+export interface ShareWithImageResult {
+  opened: boolean;
+  channel: 'sms' | 'whatsapp' | 'share';
+  copiedTextFallback: boolean;
+}

@@ -1,7 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo, useState } from 'react';
+import * as ImagePicker from 'expo-image-picker';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,18 +22,21 @@ import {
 } from '../engine/promptBuilder';
 import {
   copyTextMessage,
-  openSmsComposer,
-  openWhatsAppComposer,
-  shareTextMessage,
+  sendMessageWithOptionalPhoto,
   triggerLightHaptic,
 } from '../services/messaging';
 import { COLORS, FONTS, RADIUS, SHADOW } from '../theme/tokens';
-import type { LengthId, OccasionId, ToneId } from '../types';
+import type {
+  CloudPhotoProvider,
+  LengthId,
+  OccasionId,
+  ToneId,
+} from '../types';
 
 interface ComposeScreenProps {
   onOpenAIStatus: () => void;
   onOpenVault: () => void;
-  onOpenPhotos: () => void;
+  onOpenPhotos: (provider?: CloudPhotoProvider) => void;
 }
 
 export function ComposeScreen({
@@ -51,6 +56,7 @@ export function ComposeScreen({
     isGenerating,
     generateDraft,
     updateDraftText,
+    updateDraftPhoto,
     recordDraftUsage,
     toggleHistoryFavorite,
   } = useApp();
@@ -60,6 +66,7 @@ export function ComposeScreen({
   const [length, setLength] = useState<LengthId>('medium');
   const [contextNote, setContextNote] = useState('');
   const [pinnedVaultId, setPinnedVaultId] = useState<string | null>(null);
+  const [includePhoto, setIncludePhoto] = useState(true);
   const [sessionAvoidTexts, setSessionAvoidTexts] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -68,11 +75,17 @@ export function ComposeScreen({
     [photoMemories, selectedPhotoMemoryId]
   );
 
+  useEffect(() => {
+    if (currentDraft?.photoMemoryUri) {
+      setIncludePhoto(true);
+    }
+  }, [currentDraft?.id, currentDraft?.photoMemoryUri]);
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => {
       setToast((prev) => (prev === msg ? null : prev));
-    }, 3200);
+    }, 3400);
   };
 
   const currentHistoryMatch = useMemo(
@@ -106,25 +119,60 @@ export function ComposeScreen({
     setSessionAvoidTexts((prev) => [...prev, draft.text].slice(-8));
   };
 
+  const handleAttachPhotoToDraft = async () => {
+    await triggerLightHaptic();
+    try {
+      const picked = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.85,
+      });
+      if (picked.canceled || !picked.assets?.[0]?.uri) return;
+      updateDraftPhoto(
+        picked.assets[0].uri,
+        currentDraft?.photoMemorySummary ?? 'Selected photo attached to send with your text'
+      );
+      setIncludePhoto(true);
+      showToast('Photo attached — will be included when you tap Text + Photo or WhatsApp');
+    } catch {
+      showToast('Could not open photo picker.');
+    }
+  };
+
   const handleSendSms = async () => {
     if (!currentDraft) return;
     recordDraftUsage(currentDraft, 'sms', true);
-    const res = await openSmsComposer(currentDraft.text, profile.phoneNumber);
+    const res = await sendMessageWithOptionalPhoto({
+      text: currentDraft.text,
+      channel: 'sms',
+      phoneNumber: profile.phoneNumber,
+      imageUri: currentDraft.photoMemoryUri,
+      includePhoto,
+    });
     showToast(
-      res.opened
-        ? 'Opened Messages & logged to Uniqueness Tracker'
-        : 'Copied to clipboard & logged to Uniqueness Tracker'
+      res.attachedPhoto
+        ? 'Opened Messages with photo & text (text also copied as backup)'
+        : res.opened
+          ? 'Opened Messages & logged to Uniqueness Tracker'
+          : 'Copied to clipboard & logged to Uniqueness Tracker'
     );
   };
 
   const handleSendWhatsApp = async () => {
     if (!currentDraft) return;
     recordDraftUsage(currentDraft, 'whatsapp', true);
-    const res = await openWhatsAppComposer(currentDraft.text, profile.phoneNumber);
+    const res = await sendMessageWithOptionalPhoto({
+      text: currentDraft.text,
+      channel: 'whatsapp',
+      phoneNumber: profile.phoneNumber,
+      imageUri: currentDraft.photoMemoryUri,
+      includePhoto,
+    });
     showToast(
-      res.opened
-        ? 'Opened WhatsApp & logged to Uniqueness Tracker'
-        : 'Copied to clipboard & logged to Uniqueness Tracker'
+      res.attachedPhoto
+        ? 'Opened WhatsApp with photo & caption attached'
+        : res.opened
+          ? 'Opened WhatsApp & logged to Uniqueness Tracker'
+          : 'Copied to clipboard & logged to Uniqueness Tracker'
     );
   };
 
@@ -138,8 +186,17 @@ export function ComposeScreen({
   const handleShare = async () => {
     if (!currentDraft) return;
     recordDraftUsage(currentDraft, 'share', true);
-    await shareTextMessage(currentDraft.text);
-    showToast('Ready to share & logged as unique');
+    const res = await sendMessageWithOptionalPhoto({
+      text: currentDraft.text,
+      channel: 'share',
+      imageUri: currentDraft.photoMemoryUri,
+      includePhoto,
+    });
+    showToast(
+      res.attachedPhoto
+        ? 'Opened Share sheet with referenced photo & text'
+        : 'Ready to share & logged as unique'
+    );
   };
 
   const handleToggleFavorite = () => {
@@ -187,6 +244,9 @@ export function ComposeScreen({
           draft={currentDraft}
           isSavedFavorite={Boolean(currentHistoryMatch?.isFavorite)}
           isGenerating={isGenerating}
+          includePhoto={includePhoto}
+          onToggleIncludePhoto={setIncludePhoto}
+          onAttachPhoto={handleAttachPhotoToDraft}
           onChangeText={updateDraftText}
           onSendSms={handleSendSms}
           onSendWhatsApp={handleSendWhatsApp}
@@ -381,18 +441,26 @@ export function ComposeScreen({
         <View style={styles.controlGroup}>
           <View style={styles.rowBetween}>
             <Text style={styles.sectionLabel}>PHOTO MEMORY INSPIRATION</Text>
-            <Pressable onPress={onOpenPhotos}>
+            <Pressable onPress={() => onOpenPhotos()}>
               <Text style={styles.inlineLink}>
                 {photoMemories.length > 0
-                  ? `Photos (${photoMemories.length})`
-                  : 'Scan Albums'}
+                  ? `All Photos (${photoMemories.length})`
+                  : 'Open Photos Tab'}
               </Text>
             </Pressable>
           </View>
 
           {selectedPhotoMemory ? (
             <View style={styles.selectedPhotoBanner}>
-              <Ionicons name="images" size={16} color={COLORS.primary} />
+              {selectedPhotoMemory.uri &&
+              !selectedPhotoMemory.uri.startsWith('demo://') ? (
+                <Image
+                  source={{ uri: selectedPhotoMemory.uri }}
+                  style={styles.selectedPhotoThumb}
+                />
+              ) : (
+                <Ionicons name="images" size={18} color={COLORS.primary} />
+              )}
               <View style={{ flex: 1 }}>
                 <Text style={styles.selectedPhotoTitle} numberOfLines={1}>
                   {selectedPhotoMemory.albumTitle} · {selectedPhotoMemory.matchConfidence}% match
@@ -428,15 +496,37 @@ export function ComposeScreen({
                 </Pressable>
               ))}
             </ScrollView>
-          ) : (
-            <Pressable onPress={onOpenPhotos} style={styles.photoPromptRow}>
-              <Ionicons name="scan-outline" size={15} color={COLORS.primary} />
-              <Text style={styles.photoPromptText}>
-                Scan local albums with {displayName}’s profile photo to craft texts from real moments
+          ) : null}
+
+          <View style={styles.albumQuickStack}>
+            <Pressable
+              onPress={() => onOpenPhotos('google_photos')}
+              style={({ pressed }) => [
+                styles.albumQuickBtn,
+                { opacity: pressed ? 0.8 : 1 },
+              ]}
+            >
+              <Ionicons name="logo-google" size={15} color="#2E6BD9" />
+              <Text style={styles.albumQuickText}>
+                Select Google Photos Album
               </Text>
-              <Ionicons name="chevron-forward" size={15} color={COLORS.inkTertiary} />
+              <Ionicons name="chevron-forward" size={14} color={COLORS.inkTertiary} />
             </Pressable>
-          )}
+
+            <Pressable
+              onPress={() => onOpenPhotos('apple_photos')}
+              style={({ pressed }) => [
+                styles.albumQuickBtn,
+                { opacity: pressed ? 0.8 : 1 },
+              ]}
+            >
+              <Ionicons name="logo-apple" size={16} color={COLORS.ink} />
+              <Text style={styles.albumQuickText}>
+                Select Apple Photos Album
+              </Text>
+              <Ionicons name="chevron-forward" size={14} color={COLORS.inkTertiary} />
+            </Pressable>
+          </View>
         </View>
       </View>
 
@@ -713,6 +803,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
+  selectedPhotoThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceMuted,
+  },
   selectedPhotoTitle: {
     fontSize: 11,
     fontWeight: '700',
@@ -724,21 +820,24 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
     marginTop: 2,
   },
-  photoPromptRow: {
+  albumQuickStack: {
+    gap: 8,
+  },
+  albumQuickBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 9,
     backgroundColor: '#FCF9F5',
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.borderStrong,
     borderRadius: RADIUS.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  photoPromptText: {
+  albumQuickText: {
     flex: 1,
-    fontSize: 12,
-    lineHeight: 17,
-    color: COLORS.inkSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.ink,
   },
 });

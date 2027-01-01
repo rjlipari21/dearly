@@ -8,6 +8,7 @@ import type {
   FaceMatchResult,
   PhotoSceneAnalysis,
   ProfileFaceCheckResult,
+  ShareWithImageResult,
 } from './src/DeviceAI.types';
 
 export * from './src/DeviceAI.types';
@@ -31,6 +32,12 @@ interface NativeDeviceAIModule {
     imageUri: string,
     contextHint?: string
   ): Promise<PhotoSceneAnalysis>;
+  shareTextWithImage(
+    text: string,
+    imageUri: string,
+    channel: 'sms' | 'whatsapp' | 'share',
+    phoneNumber?: string
+  ): Promise<ShareWithImageResult>;
   addListener?(
     eventName: 'onDownloadProgress',
     listener: (event: DeviceAIDownloadProgressEvent) => void
@@ -266,5 +273,22 @@ export async function analyzePhotoScene(
     labels: ['Portrait', 'Warm Light', 'Candid Moment'],
     mood: 'warm and joyful',
     engine: 'local-preview-vision',
+  };
+}
+
+export async function shareTextWithImage(
+  text: string,
+  imageUri: string,
+  channel: 'sms' | 'whatsapp' | 'share',
+  phoneNumber?: string
+): Promise<ShareWithImageResult> {
+  const nativeModule = getNativeModule();
+  if (nativeModule?.shareTextWithImage) {
+    return nativeModule.shareTextWithImage(text, imageUri, channel, phoneNumber);
+  }
+  return {
+    opened: false,
+    channel,
+    copiedTextFallback: true,
   };
 }

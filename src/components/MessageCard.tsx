@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
+  Image,
   Pressable,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -15,6 +17,9 @@ interface MessageCardProps {
   draft: GeneratedDraft;
   isSavedFavorite: boolean;
   isGenerating: boolean;
+  includePhoto: boolean;
+  onToggleIncludePhoto: (next: boolean) => void;
+  onAttachPhoto: () => void;
   onChangeText: (nextText: string) => void;
   onSendSms: () => void;
   onSendWhatsApp: () => void;
@@ -28,6 +33,9 @@ export function MessageCard({
   draft,
   isSavedFavorite,
   isGenerating,
+  includePhoto,
+  onToggleIncludePhoto,
+  onAttachPhoto,
   onChangeText,
   onSendSms,
   onSendWhatsApp,
@@ -37,6 +45,12 @@ export function MessageCard({
   onToggleFavorite,
 }: MessageCardProps) {
   const [editing, setEditing] = useState(false);
+
+  const hasPhotoReference = Boolean(draft.photoMemoryUri || draft.photoMemorySummary);
+  const isRealImage = Boolean(
+    draft.photoMemoryUri && !draft.photoMemoryUri.startsWith('demo://')
+  );
+  const sendingWithPhoto = Boolean(includePhoto && draft.photoMemoryUri);
 
   const engineLabel =
     draft.engine === 'apple-intelligence'
@@ -114,14 +128,68 @@ export function MessageCard({
         )}
       </View>
 
-      {/* Inspired by Scanned Photo */}
-      {draft.photoMemorySummary && (
-        <View style={styles.photoBox}>
-          <Ionicons name="images-outline" size={14} color={COLORS.primary} />
-          <Text style={styles.photoBoxText} numberOfLines={2}>
-            From photo: {draft.photoMemorySummary}
-          </Text>
+      {/* Referenced Photo Preview + Insert Image Toggle */}
+      {hasPhotoReference ? (
+        <View style={styles.photoAttachCard}>
+          <View style={styles.photoTopRow}>
+            {isRealImage && draft.photoMemoryUri ? (
+              <Image
+                source={{ uri: draft.photoMemoryUri }}
+                style={styles.photoThumb}
+              />
+            ) : (
+              <View style={styles.photoThumbFallback}>
+                <Ionicons name="image" size={22} color={COLORS.primary} />
+              </View>
+            )}
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text style={styles.photoTitle}>Referenced Photo</Text>
+              <Text style={styles.photoBoxText} numberOfLines={2}>
+                {draft.photoMemorySummary ?? 'Attached photo from your library'}
+              </Text>
+            </View>
+            <Pressable
+              onPress={onAttachPhoto}
+              style={styles.swapPhotoBtn}
+              accessibilityLabel="Change attached photo"
+            >
+              <Ionicons name="swap-horizontal-outline" size={15} color={COLORS.primary} />
+            </Pressable>
+          </View>
+
+          <View style={styles.insertToggleRow}>
+            <View style={styles.insertToggleLabelWrap}>
+              <Ionicons
+                name={sendingWithPhoto ? 'attach' : 'document-text-outline'}
+                size={15}
+                color={sendingWithPhoto ? COLORS.primary : COLORS.inkTertiary}
+              />
+              <Text style={styles.insertToggleText}>
+                Insert photo when sending text
+              </Text>
+            </View>
+            <Switch
+              value={includePhoto}
+              onValueChange={onToggleIncludePhoto}
+              trackColor={{ false: COLORS.borderStrong, true: COLORS.primary }}
+              thumbColor={COLORS.white}
+            />
+          </View>
         </View>
+      ) : (
+        <Pressable
+          onPress={onAttachPhoto}
+          style={({ pressed }) => [
+            styles.attachEmptyRow,
+            { opacity: pressed ? 0.78 : 1 },
+          ]}
+        >
+          <Ionicons name="image-outline" size={15} color={COLORS.primary} />
+          <Text style={styles.attachEmptyText}>
+            Insert a photo to send with this text (optional)
+          </Text>
+          <Ionicons name="add-circle-outline" size={16} color={COLORS.primary} />
+        </Pressable>
       )}
 
       {/* Woven Vault Context Chips */}
@@ -150,9 +218,13 @@ export function MessageCard({
             { opacity: pressed ? 0.85 : 1 },
           ]}
         >
-          <Ionicons name="chatbubble-ellipses" size={15} color={COLORS.white} />
+          <Ionicons
+            name={sendingWithPhoto ? 'images' : 'chatbubble-ellipses'}
+            size={15}
+            color={COLORS.white}
+          />
           <Text style={styles.primaryActionText} numberOfLines={1}>
-            Text Her
+            {sendingWithPhoto ? 'Text + Photo' : 'Text Her'}
           </Text>
         </Pressable>
 
@@ -287,21 +359,87 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.inkTertiary,
   },
-  photoBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
+  photoAttachCard: {
     backgroundColor: '#FCF6F0',
     borderWidth: 1,
     borderColor: '#EADAD0',
+    borderRadius: RADIUS.md,
+    padding: 11,
+    gap: 10,
+  },
+  photoTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  photoThumb: {
+    width: 54,
+    height: 54,
     borderRadius: RADIUS.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    backgroundColor: COLORS.surfaceMuted,
+  },
+  photoThumbFallback: {
+    width: 54,
+    height: 54,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.primary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
   photoBoxText: {
+    fontSize: 12,
+    lineHeight: 16,
+    color: COLORS.inkSecondary,
+  },
+  swapPhotoBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: COLORS.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  insertToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#EFE1D7',
+  },
+  insertToggleLabelWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  insertToggleText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.ink,
+  },
+  attachEmptyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: '#FCF9F5',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+  },
+  attachEmptyText: {
     flex: 1,
     fontSize: 12,
-    lineHeight: 17,
+    fontWeight: '500',
     color: COLORS.inkSecondary,
   },
   vaultRow: {
@@ -336,13 +474,13 @@ const styles = StyleSheet.create({
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 6,
   },
   primaryAction: {
-    flex: 1,
+    flex: 1.35,
     backgroundColor: COLORS.primary,
     paddingVertical: 11,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     borderRadius: RADIUS.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -351,30 +489,30 @@ const styles = StyleSheet.create({
   },
   primaryActionText: {
     color: COLORS.white,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
   },
   secondaryAction: {
     flex: 1,
     backgroundColor: COLORS.surfaceMuted,
     paddingVertical: 11,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     borderRadius: RADIUS.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: 4,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
   secondaryActionText: {
     color: COLORS.ink,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
   },
   iconAction: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.surfaceMuted,
     borderWidth: 1,
