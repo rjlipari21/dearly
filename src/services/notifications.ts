@@ -124,7 +124,7 @@ export async function sendTestReminderNotification(wifeName: string): Promise<st
 
   await Notifications.scheduleNotificationAsync({
     content: {
-      title: 'Dearly Reminder Preview',
+      title: 'Happy Wife, Happy Life Reminder',
       body: `Tap to craft a unique on-device text for ${wifeName.trim() || 'your wife'}.`,
     },
     trigger: {

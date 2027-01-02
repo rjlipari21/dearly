@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { DeviceAIStatus } from '../../modules/device-ai';
-import { COLORS, RADIUS } from '../theme/tokens';
+import { useFluidTheme } from '../theme/ThemeContext';
 
 interface EngineStatusPillProps {
   status: DeviceAIStatus;
@@ -10,54 +10,65 @@ interface EngineStatusPillProps {
 }
 
 export function EngineStatusPill({ status, onPress }: EngineStatusPillProps) {
+  const { theme } = useFluidTheme();
+  const { colors, radius } = theme;
   const isNativeReady = status.available;
-  const isDownloadable = status.status === 'downloadable' || status.status === 'downloading';
+  const isDownloadable =
+    status.status === 'downloadable' || status.status === 'downloading';
 
   const label =
     status.engine === 'apple-intelligence'
       ? isNativeReady
         ? 'Apple AI'
-        : 'Apple AI Off'
+        : 'Local AI'
       : status.engine === 'gemini-nano'
         ? isNativeReady
           ? 'Gemini Nano'
           : isDownloadable
             ? 'Nano Ready'
-            : 'Local Engine'
+            : 'Local AI'
         : status.engine === 'chrome-builtin-ai'
           ? 'Chrome AI'
-          : 'On-Device Local';
+          : 'Local AI';
 
   const dotColor = isNativeReady
-    ? COLORS.emerald
+    ? colors.emerald
     : isDownloadable
-      ? COLORS.amber
-      : COLORS.primary;
+      ? colors.amber
+      : colors.primary;
 
   const bgColor = isNativeReady
-    ? COLORS.emeraldSoft
+    ? colors.emeraldSoft
     : isDownloadable
-      ? COLORS.amberSoft
-      : COLORS.surfaceMuted;
+      ? colors.amberSoft
+      : colors.surfaceMuted;
 
   const textColor = isNativeReady
-    ? COLORS.emerald
+    ? colors.emerald
     : isDownloadable
-      ? COLORS.amber
-      : COLORS.inkSecondary;
+      ? colors.amber
+      : colors.inkSecondary;
 
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [
         styles.pill,
-        { backgroundColor: bgColor, opacity: pressed ? 0.78 : 1 },
+        {
+          backgroundColor: bgColor,
+          borderRadius: radius.pill,
+          borderWidth: theme.isIPhone ? 1 : 0,
+          borderColor: colors.border,
+          opacity: pressed ? 0.78 : 1,
+        },
       ]}
       accessibilityRole="button"
       accessibilityLabel={`AI Engine status: ${label}`}
     >
       <View style={[styles.dot, { backgroundColor: dotColor }]} />
-      <Text style={[styles.label, { color: textColor }]}>{label}</Text>
+      <Text style={[styles.label, { color: textColor, fontFamily: theme.fonts.body }]}>
+        {label}
+      </Text>
       <Ionicons name="hardware-chip-outline" size={13} color={textColor} />
     </Pressable>
   );
@@ -67,12 +78,9 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
     paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    minHeight: 34,
   },
   dot: {
     width: 7,
@@ -82,6 +90,5 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 12,
     fontWeight: '600',
-    letterSpacing: 0.1,
   },
 });

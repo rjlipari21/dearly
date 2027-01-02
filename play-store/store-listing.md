@@ -1,4 +1,4 @@
-# Dearly — Google Play Store Launch Kit
+# Happy Wife, Happy Life — Google Play Store Launch Kit
 
 **Package ID:** `com.rjlipari21.dearly`  
 **Initial Target Track:** Internal Testing (`internal`)  
@@ -9,20 +9,20 @@
 ## 1. Store Listing Copy (Ready to Paste)
 
 ### App Name (max 30 chars)
-`Dearly — Notes for Your Wife`
+`Happy Wife, Happy Life`
 
 ### Short Description (max 80 chars)
 `Craft unique, heartfelt texts for your wife using your phone's on-device AI.`
 
 ### Full Description (max 4,000 chars)
 ```text
-Dearly helps you send thoughtful, genuinely original texts to your wife—powered directly by your phone's built-in on-device AI engine.
+Happy Wife, Happy Life helps you send thoughtful, genuinely original texts to your wife—powered directly by your phone's built-in on-device AI engine.
 
-Unlike generic quote apps or cloud chatbots that recycle the same clichés, Dearly keeps your memories private on your device and guarantees every note feels fresh and unmistakably yours.
+Unlike generic quote apps or cloud chatbots that recycle the same clichés, Happy Wife, Happy Life keeps your memories private on your device and guarantees every note feels fresh and unmistakably yours.
 
-WHY DEARLY?
+WHY HAPPY WIFE, HAPPY LIFE?
 • 100% On-Device AI Privacy: Uses Gemini Nano via Android AICore on supported Android devices (with an automatic offline craft engine on every other phone). No accounts, no subscriptions, and zero personal details sent to external servers.
-• Personalization Vault: Save her name, pet names, inside jokes, shared memories, favorite foods, and little quirks locally. Dearly automatically rotates least-recently-used details into new messages so your texts feel personal—never repetitive.
+• Personalization Vault: Save her name, pet names, inside jokes, shared memories, favorite foods, and little quirks locally. Happy Wife, Happy Life automatically rotates least-recently-used details into new messages so your texts feel personal—never repetitive.
 • Built-In Uniqueness Guard: Every generated message is checked locally against your past history for phrase overlap, similarity, and repeated openings—automatically crafting a fresher angle before you ever see a repeat.
 • Occasion & Tone Studio: Choose from 8 everyday moments (Good Morning, Thinking of You, Romantic, Make Her Laugh, Flirty, Support & Hype, Date Night, and Olive Branch), 6 tones, 3 lengths, and an optional "What's happening today?" note.
 • One-Tap Delivery: Open a pre-filled text in Messages (SMS) or WhatsApp, share anywhere, or copy to clipboard in a single tap—automatically logging it to your Uniqueness Tracker.
@@ -66,7 +66,7 @@ Publish `docs/` via GitHub Pages (Settings → Pages → Source: `main` branch, 
 - **App Access:** All functionality is available without special access (no login required).
 - **Content Rating (IARC):** General / Teen (no violence, no user-generated public feeds, private local messaging helper).
 - **Target Audience:** 18 and over (designed for married adults).
-- **AI-Generated Content Policy:** Dearly uses Android AICore / Gemini Nano locally for private personal text drafting; it does not host public feeds or generate images/audio. Note: Google's ML Kit GenAI Additional Terms of Service apply when using `com.google.mlkit:genai-prompt`.
+- **AI-Generated Content Policy:** Happy Wife, Happy Life uses Android AICore / Gemini Nano locally for private personal text drafting; it does not host public feeds or generate images/audio. Note: Google's ML Kit GenAI Additional Terms of Service apply when using `com.google.mlkit:genai-prompt`.
 - **News / COVID / Government / Financial / Health:** No to all.
 
 ---
@@ -74,13 +74,13 @@ Publish `docs/` via GitHub Pages (Settings → Pages → Source: `main` branch, 
 ## 4. Publishing Steps (Internal Testing → Closed Testing → Production)
 
 ### Option A: Direct Manual Upload (Fastest — Uses the Local `.aab`)
-1. Open [Google Play Console](https://play.google.com/console) → **Create app** → enter **Dearly — Notes for Your Wife**, Default language **English (United States)**, **App**, **Free**.
+1. Open [Google Play Console](https://play.google.com/console) → **Create app** → enter **Happy Wife, Happy Life — Notes for Your Wife**, Default language **English (United States)**, **App**, **Free**.
 2. Go to **Test and release → Testing → Internal testing → Create new release**.
 3. Under **App signing**, accept **Google Play App Signing** (recommended—Google secures your final distribution key while your local upload keystore signs uploads).
 4. Upload the signed bundle generated at:
    `play-store/release/dearly-v1.0.0-release.aab`
 5. Add release notes (`Initial internal testing release with on-device Gemini Nano bridge, Personalization Vault, Uniqueness Tracker, and Daily Reminders.`), click **Next → Save → Publish to internal testing**.
-6. Under the **Testers** tab, create an email list with your own Google account, copy the **Opt-in URL**, open it on your Android phone, and install Dearly directly from Google Play!
+6. Under the **Testers** tab, create an email list with your own Google account, copy the **Opt-in URL**, open it on your Android phone, and install Happy Wife, Happy Life directly from Google Play!
 
 ### Option B: One-Click Build & Publish from GitHub Actions (No Local Tools Needed)
 A ready-to-run workflow is included at `.github/workflows/android-play-release.yml`:

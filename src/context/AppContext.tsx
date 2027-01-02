@@ -17,22 +17,29 @@ import {
 import { generateUniqueWifeText } from '../engine/generator';
 import { syncDailyReminders } from '../services/notifications';
 import {
+  DEFAULT_IMPORTANT_DATES,
   DEFAULT_PROFILE,
   DEFAULT_REMINDERS,
   DEFAULT_VAULT,
   loadAppState,
   saveCloudAlbums,
+  saveDesignMode,
   saveHistory,
+  saveImportantDates,
   savePhotoMemories,
   saveProfile,
   saveReminders,
   saveVault,
 } from '../services/storage';
+import { FluidThemeProvider } from '../theme/ThemeContext';
 import type {
   ConnectedCloudAlbum,
+  DesignMode,
   GeneratedDraft,
   GenerationRequest,
   HistoryEntry,
+  ImportantDate,
+  ImportantDateKind,
   ReminderSettings,
   ScannedPhotoMemory,
   VaultCategory,
@@ -44,6 +51,8 @@ interface AppContextValue {
   hydrated: boolean;
   profile: WifeProfile;
   vault: VaultItem[];
+  importantDates: ImportantDate[];
+  designMode: DesignMode;
   photoMemories: ScannedPhotoMemory[];
   cloudAlbums: ConnectedCloudAlbum[];
   selectedPhotoMemoryId: string | null;
@@ -54,8 +63,11 @@ interface AppContextValue {
   currentDraft: GeneratedDraft | null;
   isGenerating: boolean;
   updateProfile: (patch: Partial<WifeProfile>) => void;
+  updateDesignMode: (mode: DesignMode) => void;
   addVaultItem: (category: VaultCategory, text: string) => void;
   deleteVaultItem: (id: string) => void;
+  addImportantDate: (label: string, date: string, kind: ImportantDateKind, note?: string) => void;
+  deleteImportantDate: (id: string) => void;
   addCloudAlbum: (album: ConnectedCloudAlbum) => void;
   updateCloudAlbumMeta: (id: string, patch: Partial<ConnectedCloudAlbum>) => void;
   deleteCloudAlbum: (id: string) => void;
@@ -97,6 +109,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [profile, setProfile] = useState<WifeProfile>(DEFAULT_PROFILE);
   const [vault, setVault] = useState<VaultItem[]>(DEFAULT_VAULT);
+  const [importantDates, setImportantDates] = useState<ImportantDate[]>(
+    DEFAULT_IMPORTANT_DATES
+  );
+  const [designMode, setDesignMode] = useState<DesignMode>('auto');
   const [photoMemories, setPhotoMemories] = useState<ScannedPhotoMemory[]>([]);
   const [cloudAlbums, setCloudAlbums] = useState<ConnectedCloudAlbum[]>([]);
   const [selectedPhotoMemoryId, setSelectedPhotoMemoryId] = useState<string | null>(null);
@@ -124,6 +140,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!active) return;
       setProfile(persisted.profile);
       setVault(persisted.vault);
+      setImportantDates(persisted.importantDates);
+      setDesignMode(persisted.designMode);
       setPhotoMemories(persisted.photoMemories);
       setCloudAlbums(persisted.cloudAlbums);
       setHistory(persisted.history);
@@ -157,6 +175,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const updateDesignMode = useCallback((mode: DesignMode) => {
+    setDesignMode(mode);
+    saveDesignMode(mode).catch(() => {});
+  }, []);
+
   const addVaultItem = useCallback((category: VaultCategory, text: string) => {
     const trimmed = text.trim();
     if (!trimmed) return;
@@ -178,6 +201,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setVault((prev) => {
       const next = prev.filter((item) => item.id !== id);
       saveVault(next).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const addImportantDate = useCallback(
+    (label: string, date: string, kind: ImportantDateKind, note?: string) => {
+      const cleanLabel = label.trim();
+      const cleanDate = date.trim();
+      if (!cleanLabel || !cleanDate) return;
+      const entry: ImportantDate = {
+        id: `date_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        label: cleanLabel,
+        date: cleanDate,
+        kind,
+        note: note?.trim() || undefined,
+        createdAt: new Date().toISOString(),
+      };
+      setImportantDates((prev) => {
+        const next = [entry, ...prev];
+        saveImportantDates(next).catch(() => {});
+        return next;
+      });
+    },
+    []
+  );
+
+  const deleteImportantDate = useCallback((id: string) => {
+    setImportantDates((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      saveImportantDates(next).catch(() => {});
       return next;
     });
   }, []);
@@ -290,6 +343,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const draft = await generateUniqueWifeText({
           profile,
           vault,
+          importantDates,
           history,
           request,
         });
@@ -299,7 +353,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setIsGenerating(false);
       }
     },
-    [history, profile, vault]
+    [history, importantDates, profile, vault]
   );
 
   const updateDraftText = useCallback((text: string) => {
@@ -426,6 +480,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       hydrated,
       profile,
       vault,
+      importantDates,
+      designMode,
       photoMemories,
       cloudAlbums,
       selectedPhotoMemoryId,
@@ -436,8 +492,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       currentDraft,
       isGenerating,
       updateProfile,
+      updateDesignMode,
       addVaultItem,
       deleteVaultItem,
+      addImportantDate,
+      deleteImportantDate,
       addCloudAlbum,
       updateCloudAlbumMeta,
       deleteCloudAlbum,
@@ -463,6 +522,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       hydrated,
       profile,
       vault,
+      importantDates,
+      designMode,
       photoMemories,
       cloudAlbums,
       selectedPhotoMemoryId,
@@ -473,8 +534,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       currentDraft,
       isGenerating,
       updateProfile,
+      updateDesignMode,
       addVaultItem,
       deleteVaultItem,
+      addImportantDate,
+      deleteImportantDate,
       addCloudAlbum,
       updateCloudAlbumMeta,
       deleteCloudAlbum,
@@ -498,7 +562,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  return (
+    <AppContext.Provider value={value}>
+      <FluidThemeProvider designMode={designMode}>{children}</FluidThemeProvider>
+    </AppContext.Provider>
+  );
 }
 
 export function useApp(): AppContextValue {

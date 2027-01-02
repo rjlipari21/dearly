@@ -1,7 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {
   ConnectedCloudAlbum,
+  DesignMode,
   HistoryEntry,
+  ImportantDate,
   ReminderSettings,
   ScannedPhotoMemory,
   VaultItem,
@@ -11,6 +13,8 @@ import type {
 const KEYS = {
   PROFILE: '@dearly/profile_v1',
   VAULT: '@dearly/vault_v1',
+  IMPORTANT_DATES: '@dearly/important_dates_v1',
+  DESIGN_MODE: '@dearly/design_mode_v1',
   HISTORY: '@dearly/history_v1',
   REMINDERS: '@dearly/reminders_v1',
   PHOTO_MEMORIES: '@dearly/photo_memories_v1',
@@ -25,6 +29,25 @@ export const DEFAULT_PROFILE: WifeProfile = {
   emojisEnabled: true,
   preferredChannel: 'sms',
 };
+
+export const DEFAULT_IMPORTANT_DATES: ImportantDate[] = [
+  {
+    id: 'date_seed_1',
+    label: 'Wedding Anniversary',
+    date: 'October 14',
+    kind: 'anniversary',
+    note: 'Coastal getaway & dancing in the rain',
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: 'date_seed_2',
+    label: 'Her Birthday',
+    date: 'May 18',
+    kind: 'birthday',
+    note: 'Loves morning pastries and handwritten cards',
+    createdAt: new Date().toISOString(),
+  },
+];
 
 export const DEFAULT_VAULT: VaultItem[] = [
   {
@@ -76,6 +99,8 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
 export interface PersistedAppState {
   profile: WifeProfile;
   vault: VaultItem[];
+  importantDates: ImportantDate[];
+  designMode: DesignMode;
   history: HistoryEntry[];
   reminders: ReminderSettings;
   photoMemories: ScannedPhotoMemory[];
@@ -93,16 +118,35 @@ async function readJson<T>(key: string, fallback: T): Promise<T> {
 }
 
 export async function loadAppState(): Promise<PersistedAppState> {
-  const [profile, vault, history, reminders, photoMemories, cloudAlbums] =
-    await Promise.all([
-      readJson<WifeProfile>(KEYS.PROFILE, DEFAULT_PROFILE),
-      readJson<VaultItem[]>(KEYS.VAULT, DEFAULT_VAULT),
-      readJson<HistoryEntry[]>(KEYS.HISTORY, []),
-      readJson<ReminderSettings>(KEYS.REMINDERS, DEFAULT_REMINDERS),
-      readJson<ScannedPhotoMemory[]>(KEYS.PHOTO_MEMORIES, []),
-      readJson<ConnectedCloudAlbum[]>(KEYS.CLOUD_ALBUMS, []),
-    ]);
-  return { profile, vault, history, reminders, photoMemories, cloudAlbums };
+  const [
+    profile,
+    vault,
+    importantDates,
+    designMode,
+    history,
+    reminders,
+    photoMemories,
+    cloudAlbums,
+  ] = await Promise.all([
+    readJson<WifeProfile>(KEYS.PROFILE, DEFAULT_PROFILE),
+    readJson<VaultItem[]>(KEYS.VAULT, DEFAULT_VAULT),
+    readJson<ImportantDate[]>(KEYS.IMPORTANT_DATES, DEFAULT_IMPORTANT_DATES),
+    readJson<DesignMode>(KEYS.DESIGN_MODE, 'auto'),
+    readJson<HistoryEntry[]>(KEYS.HISTORY, []),
+    readJson<ReminderSettings>(KEYS.REMINDERS, DEFAULT_REMINDERS),
+    readJson<ScannedPhotoMemory[]>(KEYS.PHOTO_MEMORIES, []),
+    readJson<ConnectedCloudAlbum[]>(KEYS.CLOUD_ALBUMS, []),
+  ]);
+  return {
+    profile,
+    vault,
+    importantDates,
+    designMode,
+    history,
+    reminders,
+    photoMemories,
+    cloudAlbums,
+  };
 }
 
 export async function saveProfile(profile: WifeProfile): Promise<void> {
@@ -111,6 +155,19 @@ export async function saveProfile(profile: WifeProfile): Promise<void> {
 
 export async function saveVault(vault: VaultItem[]): Promise<void> {
   await AsyncStorage.setItem(KEYS.VAULT, JSON.stringify(vault));
+}
+
+export async function saveImportantDates(
+  importantDates: ImportantDate[]
+): Promise<void> {
+  await AsyncStorage.setItem(
+    KEYS.IMPORTANT_DATES,
+    JSON.stringify(importantDates)
+  );
+}
+
+export async function saveDesignMode(mode: DesignMode): Promise<void> {
+  await AsyncStorage.setItem(KEYS.DESIGN_MODE, JSON.stringify(mode));
 }
 
 export async function saveHistory(history: HistoryEntry[]): Promise<void> {

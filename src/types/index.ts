@@ -37,6 +37,24 @@ export interface VaultItem {
   useCount: number;
 }
 
+export type ImportantDateKind =
+  | 'anniversary'
+  | 'birthday'
+  | 'first_met'
+  | 'milestone'
+  | 'custom';
+
+export interface ImportantDate {
+  id: string;
+  label: string;
+  date: string;
+  kind: ImportantDateKind;
+  note?: string;
+  createdAt: string;
+}
+
+export type DesignMode = 'auto' | 'pixel' | 'iphone';
+
 export interface WifeProfile {
   wifeName: string;
   phoneNumber: string;

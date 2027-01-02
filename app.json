@@ -1,33 +1,33 @@
 {
   "expo": {
-    "name": "Dearly",
+    "name": "Happy Wife, Happy Life",
     "slug": "dearly",
-    "version": "1.3.0",
+    "version": "2.0.0",
     "scheme": "dearly",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#FAF6F1",
+    "backgroundColor": "#F8F4F6",
     "splash": {
       "image": "./assets/icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FAF6F1"
+      "backgroundColor": "#F8F4F6"
     },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.rjlipari21.dearly",
-      "buildNumber": "6",
+      "buildNumber": "7",
       "infoPlist": {
         "LSApplicationQueriesSchemes": ["whatsapp", "sms"],
-        "NSUserNotificationsUsageDescription": "Dearly sends gentle daily reminders to text your wife something thoughtful.",
-        "NSPhotoLibraryUsageDescription": "Dearly scans your selected photo albums strictly on-device to recognize photos of your wife and analyze moments for crafting unique text messages."
+        "NSUserNotificationsUsageDescription": "Happy Wife, Happy Life sends gentle daily reminders to text your wife something thoughtful.",
+        "NSPhotoLibraryUsageDescription": "Happy Wife, Happy Life scans your selected photo albums strictly on-device to recognize photos of your wife and analyze moments for crafting unique text messages."
       }
     },
     "android": {
       "package": "com.rjlipari21.dearly",
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
-        "backgroundColor": "#FAF6F1",
+        "backgroundColor": "#F8F4F6",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -53,13 +53,13 @@
       [
         "expo-notifications",
         {
-          "color": "#B84A5E"
+          "color": "#B02A57"
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Dearly to select a reference profile photo of your wife strictly on-device.",
+          "photosPermission": "Allow Happy Wife, Happy Life to select a reference profile photo of your wife strictly on-device.",
           "cameraPermission": false,
           "microphonePermission": false
         }
@@ -67,7 +67,7 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "Allow Dearly to scan your chosen local photo albums strictly on-device to find photos of your wife and craft unique text messages.",
+          "photosPermission": "Allow Happy Wife, Happy Life to scan your chosen local photo albums strictly on-device to find photos of your wife and craft unique text messages.",
           "savePhotosPermission": false,
           "isAccessMediaLocationEnabled": false,
           "granularPermissions": ["photo"]

@@ -252,11 +252,20 @@ export function buildOnDevicePrompt(params: {
   profile: WifeProfile;
   request: GenerationRequest;
   selectedVault: VaultItem[];
+  importantDates?: import('../types').ImportantDate[];
   history: HistoryEntry[];
   angle: CreativeAngle;
   retryFeedback?: string;
 }): { systemPrompt: string; userPrompt: string } {
-  const { profile, request, selectedVault, history, angle, retryFeedback } = params;
+  const {
+    profile,
+    request,
+    selectedVault,
+    importantDates = [],
+    history,
+    angle,
+    retryFeedback,
+  } = params;
   const occasion = getOccasionMeta(request.occasion);
   const tone = getToneMeta(request.tone);
   const lengthSpec =
@@ -319,6 +328,16 @@ export function buildOnDevicePrompt(params: {
     userLines.push(
       'Weave at least one of these personal details naturally (do not force all of them):',
       ...vaultLines
+    );
+  }
+
+  if (importantDates.length > 0) {
+    const dateLines = importantDates
+      .slice(0, 3)
+      .map((d) => `- ${d.label} (${d.date})${d.note ? `: ${d.note}` : ''}`);
+    userLines.push(
+      'Important dates in your relationship (reference only if natural for this message):',
+      ...dateLines
     );
   }
 

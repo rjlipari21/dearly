@@ -48,12 +48,13 @@ export async function generateUniqueWifeText(
   params: {
     profile: WifeProfile;
     vault: VaultItem[];
+    importantDates?: import('../types').ImportantDate[];
     history: HistoryEntry[];
     request: GenerationRequest;
   },
   deps?: GeneratorDependencies
 ): Promise<GeneratedDraft> {
-  const { profile, vault, history, request } = params;
+  const { profile, vault, importantDates = [], history, request } = params;
   const statusFn = deps?.getStatus ?? getDeviceAIStatus;
   const nativeFn = deps?.generateNative ?? generateWithDeviceAI;
 
@@ -91,6 +92,7 @@ export async function generateUniqueWifeText(
           profile,
           request,
           selectedVault,
+          importantDates,
           history,
           angle,
           retryFeedback,
